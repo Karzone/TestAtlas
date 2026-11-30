@@ -42,10 +42,12 @@ TestAtlas/
 │  ├─ CodeMap.Core/     # analysis engine, model, SQLite storage, HTML builders
 │  ├─ CodeMap.Cli/      # thin CLI wrapper — packs as the `testatlas` dotnet tool
 │  └─ CodeMap.Mcp/      # MCP server — packs as `testatlas-mcp`
+├─ indexers/
+│  └─ typescript/       # testatlas-ts: the TypeScript indexer (Node.js) — same map schema
 ├─ tests/
 │  ├─ CodeMap.Tests/    # unit / integration tests
 │  └─ fixtures/         # synthetic Reqnroll / SpecFlow / broken-solution shims
-├─ samples/             # real projects to point the tool at (SampleShop, ReqnrollLoginDemo)
+├─ samples/             # projects to point the indexers at (SampleShop, ReqnrollLoginDemo, TsShop)
 ├─ docs/                # sample outputs + operational guides (troubleshooting, map freshness)
 ├─ scripts/             # check-map-age.py + git hooks (map freshness / staleness)
 ├─ claude-plugin/       # Claude Code plugin: .mcp.json, skills, SessionStart hook (its check-map-age.py is a guarded copy)
@@ -67,7 +69,9 @@ acceptance criteria.
 3. Make your change, keeping commits focused and messages descriptive.
 4. Add or update tests under `tests/` — new analyzers and bug fixes should come
    with coverage.
-5. Run `dotnet build` and `dotnet test` locally; make sure both pass.
+5. Run `dotnet build` and `dotnet test` locally; make sure both pass. If you touch the schema, the matcher
+   or `indexers/typescript`, also run `npm ci && npm test` in `indexers/typescript` — the .NET cross-language
+   tests run only when its `node_modules` is present (CI requires them).
 6. Update the docs in `docs/` or the README if behavior or usage changed.
 
 ## Opening a pull request
