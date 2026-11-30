@@ -1,6 +1,8 @@
 # .NET build output
 bin/
 obj/
+# ...but the TypeScript indexer's CLI entry point lives in bin/ by npm convention.
+!indexers/typescript/bin/
 [Dd]ebug/
 [Rr]elease/
 *.user
