@@ -406,7 +406,7 @@ public static class MapContract
             f.Warning("expression_uncompilable",
                 $"{uncompilable.Count} step definition expression(s) do not compile in the consumers' matcher, so resolve_step never returns them, e.g. {Examples(uncompilable.Select(id => $"step definition {id}"))}.");
 
-        var usable = compiled.Where(c => c.Compiled is not null).Select(c => c.Compiled!).ToList();
+        var usable = new StepBindingIndex(compiled.Where(c => c.Compiled is not null).Select(c => c.Compiled!).ToList());
         var mapped = doc.Edges.Where(e => e.EdgeKind == EdgeKinds.BindsTo && e.ToId is not null)
             .GroupBy(e => e.FromId).ToDictionary(g => g.Key, g => g.Select(e => e.ToId!.Value).OrderBy(i => i).ToList());
 
@@ -414,7 +414,7 @@ public static class MapContract
         var disagreeCount = 0;
         foreach (var step in doc.ScenarioSteps)
         {
-            var recomputed = StepMatcher.Match(new ScenarioStepInput(StepKeyword.Given, step.Text), usable).Matches
+            var recomputed = usable.Match(new ScenarioStepInput(StepKeyword.Given, step.Text)).Matches
                 .Select(m => int.Parse(m.Binding.Reference)).OrderBy(i => i).ToList();
             var inMap = mapped.TryGetValue(step.Id, out var l) ? l : new List<int>();
             if (recomputed.SequenceEqual(inMap)) continue;

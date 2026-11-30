@@ -163,20 +163,31 @@ public static class StepMatcher
             // method binds a Given/Then/And step of the same text ("Keywords are not taken into
             // account when looking for a step definition", Reqnroll docs). Filtering on keyword here
             // made ~86% of real And-steps falsely "unbound". See specs/codemap-indexer.md §5.2.
-            var m = cb.Pattern.Match(text);
-            if (!m.Success)
-                continue;
-
-            var parameters = new List<string>(Math.Max(0, m.Groups.Count - 1));
-            for (var g = 1; g < m.Groups.Count; g++)
-            {
-                if (m.Groups[g].Success)
-                    parameters.Add(m.Groups[g].Value);
-            }
-
-            matches.Add(new BindingMatch(cb.Binding, parameters));
+            if (TryMatch(cb, text) is { } match)
+                matches.Add(match);
         }
 
+        return Result(matches);
+    }
+
+    internal static BindingMatch? TryMatch(CompiledBinding cb, string text)
+    {
+        var m = cb.Pattern.Match(text);
+        if (!m.Success)
+            return null;
+
+        var parameters = new List<string>(Math.Max(0, m.Groups.Count - 1));
+        for (var g = 1; g < m.Groups.Count; g++)
+        {
+            if (m.Groups[g].Success)
+                parameters.Add(m.Groups[g].Value);
+        }
+
+        return new BindingMatch(cb.Binding, parameters);
+    }
+
+    internal static MatchResult Result(List<BindingMatch> matches)
+    {
         var confidence = matches.Count switch
         {
             0 => MatchConfidence.Unbound,
@@ -352,5 +363,193 @@ internal static class CucumberExpression
 
         parts.Add(current.ToString());
         return parts;
+    }
+}
+
+/// <summary>
+/// A set of compiled bindings indexed for matching many steps — the same answers as
+/// <see cref="StepMatcher.Match(ScenarioStepInput, IReadOnlyList{CompiledBinding})"/>, without trying every regex
+/// on every step.
+///
+/// Binding a whole suite is steps × definitions regex runs: on a reference-scale solution (60k steps, 4k step
+/// definitions) that was 77% of index time. From each compiled pattern this reads two literals every match must
+/// contain — its anchored literal <b>prefix</b> (<c>^the user </c>) and its <b>longest required literal</b>
+/// (<c> logs in</c>) — and tries a regex only on steps that start with the one and contain the other. Both are
+/// necessary conditions, so the result is identical by construction; a pattern whose literals cannot be read
+/// safely (top-level alternation, inline options such as <c>(?i)</c>) gets none and is always tried. Matches come
+/// back in the original binding order.
+/// </summary>
+public sealed class StepBindingIndex
+{
+    private readonly IReadOnlyList<CompiledBinding> _bindings;
+    private readonly string?[] _required;                       // longest required literal per binding, or null
+    private readonly Dictionary<string, List<int>> _byPrefix;   // anchored literal prefix → binding indices
+    private readonly int[] _prefixLengths;                      // the distinct prefix lengths, for lookup
+    private readonly List<int> _unprefixed;                     // bindings with no usable prefix
+
+    public StepBindingIndex(IReadOnlyList<CompiledBinding> compiled)
+    {
+        _bindings = compiled ?? throw new ArgumentNullException(nameof(compiled));
+        _required = new string?[compiled.Count];
+        _byPrefix = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        _unprefixed = new List<int>();
+
+        for (var i = 0; i < compiled.Count; i++)
+        {
+            var (prefix, longest) = RegexLiterals.Analyze(compiled[i].Pattern.ToString(), compiled[i].Pattern.Options);
+            _required[i] = longest;
+            if (prefix.Length == 0)
+                _unprefixed.Add(i);
+            else if (_byPrefix.TryGetValue(prefix, out var list))
+                list.Add(i);
+            else
+                _byPrefix[prefix] = new List<int> { i };
+        }
+
+        _prefixLengths = _byPrefix.Keys.Select(k => k.Length).Distinct().OrderBy(n => n).ToArray();
+    }
+
+    public MatchResult Match(ScenarioStepInput step)
+    {
+        if (step is null) throw new ArgumentNullException(nameof(step));
+        var text = step.Text ?? string.Empty;
+
+        var candidates = new List<int>(_unprefixed);
+        foreach (var length in _prefixLengths)
+        {
+            if (length > text.Length) break;
+            if (_byPrefix.TryGetValue(text.Substring(0, length), out var list))
+                candidates.AddRange(list);
+        }
+        candidates.Sort(); // the original binding order, as the unindexed matcher returns it
+
+        var matches = new List<BindingMatch>();
+        foreach (var i in candidates)
+        {
+            if (_required[i] is { } literal && !text.Contains(literal, StringComparison.Ordinal))
+                continue;
+            if (StepMatcher.TryMatch(_bindings[i], text) is { } match)
+                matches.Add(match);
+        }
+
+        return StepMatcher.Result(matches);
+    }
+}
+
+/// <summary>
+/// Reads the literal text a .NET regex requires of every match, conservatively: when in doubt it reports less.
+/// </summary>
+internal static class RegexLiterals
+{
+    /// <summary>
+    /// <c>Prefix</c>: the literal run right after a leading <c>^</c> (empty if none). <c>Longest</c>: the longest
+    /// literal run outside every group, class and quantifier (null if none). Both are empty / null for a pattern
+    /// with a top-level <c>|</c> (its branches need not share literals) or any inline construct other than
+    /// <c>(?:</c> — <c>(?i)</c> changes case-sensitivity, lookarounds change what "contains" means.
+    /// </summary>
+    public static (string Prefix, string? Longest) Analyze(string pattern, RegexOptions options)
+    {
+        const RegexOptions safe = RegexOptions.CultureInvariant | RegexOptions.Compiled;
+        if ((options & ~safe) != 0) return (string.Empty, null);
+
+        // Any "(?" other than "(?:" — inline options, lookarounds, named groups — and we read nothing. (An escaped
+        // "\\(?" also lands here: a needless bail, never a wrong literal.)
+        for (var j = pattern.IndexOf("(?", StringComparison.Ordinal); j >= 0; j = pattern.IndexOf("(?", j + 1, StringComparison.Ordinal))
+            if (j + 2 >= pattern.Length || pattern[j + 2] != ':')
+                return (string.Empty, null);
+
+        var runs = new List<string>();
+        var current = new System.Text.StringBuilder();
+        var prefix = string.Empty;
+        var i = 0;
+        var depth = 0;
+        var collectingPrefix = pattern.StartsWith('^');
+        if (collectingPrefix) i = 1;
+        var lastAtomLiteral = false;
+
+        void EndRun()
+        {
+            if (collectingPrefix) { prefix = current.ToString(); collectingPrefix = false; }
+            if (current.Length > 0) runs.Add(current.ToString());
+            current.Clear();
+            lastAtomLiteral = false;
+        }
+
+        while (i < pattern.Length)
+        {
+            var c = pattern[i];
+
+            if (depth > 0)
+            {
+                if (c == '\\') { i += 2; continue; }
+                if (c == '[') { i = SkipClass(pattern, i); if (i < 0) return (string.Empty, null); continue; }
+                if (c == '(') depth++;
+                else if (c == ')') depth--;
+                i++;
+                continue;
+            }
+
+            switch (c)
+            {
+                case '\\':
+                    if (i + 1 >= pattern.Length) return (string.Empty, null);
+                    var next = pattern[i + 1];
+                    if (char.IsLetterOrDigit(next) || next == '_' || next > 127)
+                    {
+                        // Escapes with arguments (\x41 \u0041 \cA \p{L} \k<1> \1): their argument is not literal text.
+                        if (char.IsDigit(next) || "xucpPk".IndexOf(next) >= 0) return (string.Empty, null);
+                        EndRun();                                                             // \d \w \s \b \t … : not a literal
+                    }
+                    else { current.Append(next); lastAtomLiteral = true; }                    // \. \( \\ \  : the character itself
+                    i += 2;
+                    break;
+                case '(':
+                    EndRun(); depth++; i++;
+                    break;
+                case ')':
+                    return (string.Empty, null); // unbalanced at top level: give up
+                case '[':
+                    EndRun(); i = SkipClass(pattern, i); if (i < 0) return (string.Empty, null);
+                    break;
+                case '|':
+                    return (string.Empty, null);
+                case '.': case '^': case '$':
+                    EndRun(); i++;
+                    break;
+                case '?': case '*': case '+': case '{':
+                    // A quantifier makes the atom before it optional or repeatable: that atom leaves the run.
+                    if (lastAtomLiteral && current.Length > 0) current.Length--;
+                    var wasPrefix = collectingPrefix;
+                    EndRun();
+                    if (wasPrefix) collectingPrefix = false;
+                    if (c == '{') { var close = pattern.IndexOf('}', i); i = close < 0 ? i + 1 : close + 1; }
+                    else i++;
+                    if (i < pattern.Length && (pattern[i] == '?' || pattern[i] == '+')) i++; // lazy / possessive suffix
+                    break;
+                default:
+                    current.Append(c); lastAtomLiteral = true; i++;
+                    break;
+            }
+        }
+        if (depth != 0) return (string.Empty, null);
+        EndRun();
+
+        var longest = runs.Where(r => r.Length > 0).OrderByDescending(r => r.Length).FirstOrDefault();
+        return (prefix, longest);
+    }
+
+    /// <summary>Index just past the character class starting at <paramref name="start"/>, or -1 if it never closes.</summary>
+    private static int SkipClass(string pattern, int start)
+    {
+        var i = start + 1;
+        if (i < pattern.Length && pattern[i] == '^') i++;
+        if (i < pattern.Length && pattern[i] == ']') i++; // a leading ] is literal
+        while (i < pattern.Length)
+        {
+            if (pattern[i] == '\\') { i += 2; continue; }
+            if (pattern[i] == ']') return i + 1;
+            i++;
+        }
+        return -1;
     }
 }

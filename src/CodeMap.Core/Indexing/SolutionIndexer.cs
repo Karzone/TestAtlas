@@ -44,6 +44,17 @@ public sealed class SolutionIndexer
 
         void Verbose(string m) => options.VerboseLog?.Invoke(m);
 
+        // Phase timings for --verbose: where an index run spends its time (workspace load vs. extraction vs. the
+        // solution-wide passes) is what decides which optimisation — incremental indexing included — pays off.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var phaseStart = TimeSpan.Zero;
+        void Phase(string name)
+        {
+            var now = clock.Elapsed;
+            Verbose($"phase {name}: {(now - phaseStart).TotalMilliseconds:F0} ms");
+            phaseStart = now;
+        }
+
         using var workspace = MSBuildWorkspace.Create();
         workspace.WorkspaceFailed += (_, e) =>
         {
@@ -95,6 +106,8 @@ public sealed class SolutionIndexer
                 diagnostics,
                 IndexOutcome.Fatal);
         }
+
+        Phase("load (MSBuild workspace)");
 
         // Apply include/exclude project filters (globs over name + path).
         var selected = csProjects
@@ -165,6 +178,8 @@ public sealed class SolutionIndexer
 
             projectHolders.Add(holder);
         }
+
+        Phase("extract (syntax + .feature parse)");
 
         // ---- Reclassify workspace load messages now that we know which projects yielded content ----
         var loadedWithContent = new HashSet<string>(
@@ -357,8 +372,11 @@ public sealed class SolutionIndexer
             }
         }
 
+        Phase("classify + assign ids");
+
         // ---- binds_to: resolve each scenario step against its project's step definitions (spec §5.2) ----
         var edges = BuildBindingEdges(stepDefs, scenarioSteps);
+        Phase("bind steps");
 
         // ---- inherits / uses_type: the structural graph linking classes + their collaborators ----
         edges.AddRange(BuildStructuralEdges(classes, classInherits, methodUses, classHolds));
@@ -397,6 +415,8 @@ public sealed class SolutionIndexer
             .OrderBy(x => x.MethodId).ThenBy(x => x.EndpointId)
             .Select(x => new EdgeEntity(RefKinds.Method, x.MethodId, RefKinds.Endpoint, x.EndpointId,
                 EdgeKinds.CallsEndpoint, "")));
+
+        Phase("structural + endpoint edges");
 
         // ---- Outcome (spec §7 exit-code contract) ----
         var loadedCount = selected.Count;
@@ -442,6 +462,7 @@ public sealed class SolutionIndexer
             .Select(sd => StepMatcher.Compile(new StepBinding(
                 ToBindingKeyword(sd.Keyword), sd.Expression, ToExpressionKind(sd.ExpressionKind), sd.Id.ToString())))
             .Where(c => c is not null).Select(c => c!).ToList();
+        var index = new StepBindingIndex(compiled); // same answers as StepMatcher.Match, without every regex on every step
 
         foreach (var scenarioGroup in scenarioSteps.GroupBy(s => s.ScenarioId))
         {
@@ -451,7 +472,7 @@ public sealed class SolutionIndexer
                 var keyword = StepKeywords.Resolve(step.Keyword, previousPrimary);
                 previousPrimary = keyword;
 
-                var result = StepMatcher.Match(new ScenarioStepInput(keyword, step.Text), compiled);
+                var result = index.Match(new ScenarioStepInput(keyword, step.Text));
 
                 if (result.Confidence == MatchConfidence.Unbound)
                 {

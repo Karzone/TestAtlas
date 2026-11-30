@@ -79,7 +79,9 @@ public static class Commands
 
         try
         {
+            var writeClock = System.Diagnostics.Stopwatch.StartNew();
             SqliteMapWriter.Write(result, output);
+            options.VerboseLog?.Invoke($"phase write map: {writeClock.Elapsed.TotalMilliseconds:F0} ms");
         }
         catch (Exception ex)
         {
@@ -540,7 +542,7 @@ public static class Commands
                   --config <file>     config file (default ./codemap.json if present)
                   --include <glob>    project name/path glob to include (repeatable)
                   --exclude <glob>    project name/path glob to exclude (repeatable)
-                  --verbose           per-project progress
+                  --verbose           per-project progress and phase timings
                   --quiet             errors only
               testatlas stats [<db>]      entity counts per project, unbound/ambiguous, diagnostics
               testatlas report [<db>]     write a self-contained HTML drill-down of the map

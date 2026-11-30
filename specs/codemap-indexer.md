@@ -49,7 +49,8 @@ Consumers of the map file include (out of scope for this spec, but the map must 
 
 - **NG1** — No MCP server, no HTML output, no query CLI beyond basic `stats`/`validate`
   (separate components).
-- **NG2** — No languages other than C#. (Schema must not preclude them; see G5.)
+- **NG2** — No languages other than C# in this indexer. (Schema must not preclude them; see G5 — the
+  TypeScript indexer in `indexers/typescript` is the second implementation.)
 - **NG3** — No incremental indexing. Full re-index every run.
 - **NG4** — No runtime/test-result data (pass/fail, timing, flakiness). The map describes
   code, not executions.
@@ -274,7 +275,7 @@ codemap index [<path-to-.sln|.csproj>] [options]
     --config <file>        Config file (default: ./codemap.json if present)
     --include <glob>       Project name glob to include (repeatable)
     --exclude <glob>       Project name glob to exclude (repeatable)
-    --verbose              Per-project progress and heuristic decisions
+    --verbose              Per-project progress and phase timings
     --quiet                Errors only
 
 codemap stats  [<db>]      Human-readable summary: entity counts per project,
@@ -297,6 +298,7 @@ codemap search [<db>] <query>   FTS5 search over step definitions and scenarios
     --scenarios            Scenarios only
 
 codemap validate [<db>]    Checks file is a CodeMap db and schema version is supported
+    --contract             Checks the full schema contract (docs/schema.md): exit 1 on warnings, 2 on errors
 ```
 
 `search` runs the query against both FTS5 indexes: `search_steps` (step-definition expression /
@@ -412,7 +414,7 @@ compatibility).
   ambiguous bindings, files that failed to parse — each with location and message.
 - Written atomically: index to a temp file, then rename over the target, so a consumer
   never observes a half-written map.
-- Schema documented in `docs/schema.md` in the repo; any breaking change increments
+- Schema documented in [`docs/schema.md`](../docs/schema.md), and executable as `validate --contract`; any breaking change increments
   `user_version` and the changelog states the migration ("re-run `codemap index`").
 - Generated build output (`obj/`, `bin/`) is excluded from extraction, so machine-generated
   sources (AssemblyInfo, test-runner hooks) don't pollute the map.
@@ -445,6 +447,23 @@ compatibility).
 
 Determinism requirement: two runs on identical input produce identical row content
 (ordering aside) — verified by a test that diffs logical dumps.
+
+**Measured (2026-11-30)** on a generated reference-scale solution — 12 projects, 800 classes, 4,000 step
+definitions, 1,000 features, 10,000 scenarios, 60,000 steps — on a 4-core container. `index --verbose` prints
+these phase timings:
+
+| Phase | Before | After `StepBindingIndex` |
+|---|---|---|
+| load (MSBuild workspace) | 2.9 s | 3.2 s |
+| extract (syntax + `.feature` parse) | 4.9 s | 5.0 s |
+| **bind steps** | **30.2 s** | **0.6 s** |
+| edges, classify, write | 1.0 s | 1.0 s |
+| **total** | **39 s** | **10 s** |
+
+Binding was steps × step definitions regex runs (240 million here). `StepBindingIndex` tries a regex only on a
+step that starts with the pattern's anchored literal prefix and contains its longest required literal —
+necessary conditions, so the edges are identical (checked on this solution, all 64,520 edges, and by a seeded
+differential test against the unindexed matcher over tens of thousands of random patterns and steps).
 
 ## 11. Acceptance criteria
 
@@ -481,4 +500,14 @@ Determinism requirement: two runs on identical input produce identical row conte
 - **v1.x** — HTML visualization generated from the db. **Landed** as `testatlas report [<db>] --html`.
 - **v2** — MCP server reading the same db. **Landed** as `testatlas-mcp` (project `CodeMap.Mcp`); see
   `specs/codemap-mcp.md` for the tool surface + transport.
-- **Later** — second-language indexer (schema contract test), incremental indexing.
+- **Second-language indexer** — **landed** as `indexers/typescript` (`testatlas-ts`: cucumber-js,
+  playwright-bdd, Playwright Test), proved by the executable schema contract (`testatlas validate --contract`,
+  `docs/schema.md`) and by every .NET consumer reading its maps unchanged.
+- **Incremental indexing — evaluated, deferred.** Measured, the cost of a pass was not re-reading unchanged
+  files but step binding (77% at reference scale), which is solution-wide: one changed step definition can
+  change every step's resolution, so an incremental pass would have had to re-bind everything anyway. Binding
+  is now indexed (§10), and a reference-scale pass takes ~10 s, 18× inside G6. What remains is the MSBuild load
+  (~3 s, which no file cache skips) and parsing (~5 s). A per-file extraction cache could save part of the
+  latter, for a cache-invalidation surface (tool version, classifier options, moved files) the "re-index on
+  change" model (`docs/keeping-the-map-fresh.md`) does not otherwise need. Revisit when a real solution
+  shows parse time dominating, with `index --verbose` phase timings as the evidence.
