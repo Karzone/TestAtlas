@@ -1,0 +1,6 @@
+{
+  "name": "ts-shop",
+  "private": true,
+  "description": "TestAtlas TypeScript sample: a shop's test automation across cucumber-js, playwright-bdd and plain Playwright.",
+  "workspaces": ["packages/*"]
+}

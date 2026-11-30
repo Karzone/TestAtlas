@@ -1,0 +1,4 @@
+{
+  // Shared Playwright page objects.
+  "compilerOptions": { "target": "ES2022", "module": "commonjs", "strict": true }
+}

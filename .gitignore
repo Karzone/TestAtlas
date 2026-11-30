@@ -7,6 +7,9 @@ obj/
 *.suo
 .vs/
 
+# Node (indexers/typescript)
+node_modules/
+
 # Test / tool artifacts
 *.db
 *.nupkg

@@ -1,0 +1,48 @@
+{
+  "name": "testatlas-ts",
+  "version": "0.1.0",
+  "description": "TestAtlas indexer for TypeScript test automation (cucumber-js, playwright-bdd, Playwright): writes the TestAtlas map schema, so the TestAtlas report, project map, impact analysis and MCP server work unchanged.",
+  "license": "MIT",
+  "author": "Karzone",
+  "type": "module",
+  "bin": {
+    "testatlas-ts": "bin/testatlas-ts.js"
+  },
+  "main": "src/index.js",
+  "files": [
+    "bin",
+    "src",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Karzone/TestAtlas.git",
+    "directory": "indexers/typescript"
+  },
+  "keywords": [
+    "testatlas",
+    "cucumber",
+    "playwright",
+    "playwright-bdd",
+    "bdd",
+    "test-automation",
+    "mcp",
+    "code-map"
+  ],
+  "scripts": {
+    "test": "node --test --test-reporter=spec test/*.test.js",
+    "typecheck": "tsc -p jsconfig.json"
+  },
+  "dependencies": {
+    "@cucumber/cucumber-expressions": "20.1.0",
+    "@cucumber/gherkin": "42.0.1",
+    "@cucumber/messages": "34.0.0",
+    "typescript": "5.9.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7"
+  }
+}

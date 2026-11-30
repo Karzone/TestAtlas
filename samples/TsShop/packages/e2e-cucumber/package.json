@@ -1,0 +1,11 @@
+{
+  "name": "@ts-shop/e2e-cucumber",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": { "test": "cucumber-js" },
+  "dependencies": {
+    "@ts-shop/pages": "1.0.0",
+    "@ts-shop/api-clients": "1.0.0"
+  },
+  "devDependencies": { "@cucumber/cucumber": "^11.0.0", "@playwright/test": "^1.48.0" }
+}
