@@ -154,7 +154,7 @@ testatlas map           # writes codemap-map.html
 <details>
 <summary><b>TypeScript test automation?</b> (cucumber-js, playwright-bdd, Playwright Test)</summary>
 
-Index it with the TypeScript indexer, [`testatlas-ts`](indexers/typescript) (Node.js 22.13+). It writes the same
+Index it with the TypeScript indexer, [`testatlas-ts`](indexers/typescript) (Node.js 22.16+ or 24+). It writes the same
 map, so every command above and the MCP server read it unchanged:
 
 ```bash

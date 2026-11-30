@@ -11,7 +11,7 @@ import { createBinder } from './bind.js';
 import { Kinds } from './schema.js';
 import { ordinal } from './model.js';
 
-export { writeMap } from './write.js';
+export { writeMap, sqliteProblem } from './write.js';
 export { DEFAULT_OPTIONS } from './classify.js';
 
 const VERSION = /** @type {{version:string}} */ (createRequire(import.meta.url)('../package.json')).version;

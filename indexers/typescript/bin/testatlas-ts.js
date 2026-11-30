@@ -11,7 +11,7 @@ process.emitWarning = /** @type {typeof process.emitWarning} */ ((warning, ...re
   return emitWarning(warning, .../** @type {any[]} */ (rest));
 });
 
-const { indexRepository, writeMap, TOOL_VERSION } = await import('../src/index.js');
+const { indexRepository, writeMap, sqliteProblem, TOOL_VERSION } = await import('../src/index.js');
 
 const USAGE = `${TOOL_VERSION}
 usage:
@@ -60,6 +60,13 @@ for (let i = 1; i < args.length; i++) {
   else if (a.startsWith('-')) { console.error(`unknown option '${a}'\n\n${USAGE}`); process.exit(3); }
   else if (root === null) root = a;
   else { console.error(`unexpected argument '${a}'`); process.exit(3); }
+}
+
+// Check before the work, not after it: an old Node would index the whole repository and then fail to write.
+const problem = sqliteProblem();
+if (problem) {
+  console.error(`error: ${problem}`);
+  process.exit(2);
 }
 
 const started = Date.now();

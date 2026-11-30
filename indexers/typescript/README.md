@@ -27,8 +27,9 @@ testatlas impact codemap.db --class CartPage
 testatlas-mcp codemap.db
 ```
 
-Requires **Node.js 22.13 or later** (it writes the map with the built-in `node:sqlite`, so there is no native
-module to build).
+Requires **Node.js 22.16+ or 24+**. It writes the map with the built-in `node:sqlite`, so there is no native
+module to build; its search tables need FTS5, which Node's SQLite has from 22.16 and 24.0 but not in 23.x. On an older
+Node the indexer stops before indexing and says so.
 
 ## Command line
 

@@ -47,7 +47,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node: ['22.13.0', '24.x']   # 22.13 is the oldest Node with node:sqlite unflagged
+        node: ['22.16.0', '24.x']   # 22.16.0: the oldest 22.x whose node:sqlite has FTS5 (engines floor)
     defaults:
       run:
         working-directory: indexers/typescript

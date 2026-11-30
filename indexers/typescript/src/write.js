@@ -6,6 +6,22 @@ import { DatabaseSync } from 'node:sqlite';
 import { CREATE_SQL, SCHEMA_VERSION } from './schema.js';
 
 /**
+ * The map's search tables are FTS5. Node's built-in SQLite has FTS5 from 22.16 and 24.0 (nodejs/node#57621); 22.13–22.15
+ * and every 23.x lack it, as may a distribution's own build. Returns why the map cannot be written here, or null.
+ * @returns {string|null}
+ */
+export function sqliteProblem() {
+  try {
+    const db = new DatabaseSync(':memory:');
+    try { db.exec('CREATE VIRTUAL TABLE probe USING fts5(x)'); } finally { db.close(); }
+    return null;
+  } catch (err) {
+    return `this Node.js (${process.version}) has a built-in SQLite without FTS5 (${/** @type {Error} */ (err).message}), ` +
+      'which the map\'s search tables need. Use Node.js 22.16 or later in the 22 line, or 24 or later.';
+  }
+}
+
+/**
  * Write an index result to a single SQLite map file (docs/schema.md). Atomic, like the C# writer: the map is
  * built in a sibling temp file and renamed over the target, so a consumer (the MCP server follows the file on
  * disk) never reads a half-written map.

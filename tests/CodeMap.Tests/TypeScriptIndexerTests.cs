@@ -11,7 +11,7 @@ namespace TestAtlas.Tests;
 
 /// <summary>
 /// Indexes samples/TsShop once with the TypeScript indexer (indexers/typescript), for the cross-language tests.
-/// Needs Node ≥ 22.13 and the indexer's dependencies (`npm ci` in indexers/typescript). Where either is missing
+/// Needs Node 22.16+ or 24+ and the indexer's dependencies (`npm ci` in indexers/typescript). Where either is missing
 /// the tests pass vacuously and say so — unless TESTATLAS_REQUIRE_TS_INDEXER=1, which CI sets, makes them fail.
 /// </summary>
 public sealed class TypeScriptIndexedSample : IDisposable
