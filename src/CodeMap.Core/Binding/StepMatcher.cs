@@ -516,14 +516,18 @@ internal static class RegexLiterals
                 case '.': case '^': case '$':
                     EndRun(); i++;
                     break;
+                case '{' when QuantifierLength(pattern, i) == 0:
+                    // .NET reads a '{' that does not open {n}, {n,} or {n,m} as a literal brace — and keeps scanning,
+                    // so a '|' after it (abc{foo|bar}) is still seen as the top-level alternation it is.
+                    current.Append(c); lastAtomLiteral = true; i++;
+                    break;
                 case '?': case '*': case '+': case '{':
                     // A quantifier makes the atom before it optional or repeatable: that atom leaves the run.
                     if (lastAtomLiteral && current.Length > 0) current.Length--;
                     var wasPrefix = collectingPrefix;
                     EndRun();
                     if (wasPrefix) collectingPrefix = false;
-                    if (c == '{') { var close = pattern.IndexOf('}', i); i = close < 0 ? i + 1 : close + 1; }
-                    else i++;
+                    i += c == '{' ? QuantifierLength(pattern, i) : 1;
                     if (i < pattern.Length && (pattern[i] == '?' || pattern[i] == '+')) i++; // lazy / possessive suffix
                     break;
                 default:
@@ -536,6 +540,15 @@ internal static class RegexLiterals
 
         var longest = runs.Where(r => r.Length > 0).OrderByDescending(r => r.Length).FirstOrDefault();
         return (prefix, longest);
+    }
+
+    private static readonly Regex Quantifier = new(@"\G\{\d+(?:,\d*)?\}", RegexOptions.CultureInvariant);
+
+    /// <summary>Length of the {n} / {n,} / {n,m} quantifier at <paramref name="start"/>; 0 when the '{' is a literal.</summary>
+    private static int QuantifierLength(string pattern, int start)
+    {
+        var m = Quantifier.Match(pattern, start);
+        return m.Success ? m.Length : 0;
     }
 
     /// <summary>Index just past the character class starting at <paramref name="start"/>, or -1 if it never closes.</summary>

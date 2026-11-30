@@ -21,7 +21,9 @@ public sealed class StepBindingIndexTests
     [InlineData("^a\\.b \\#c$", "a.b #c", "a.b #c")]
     [InlineData("^x(?:yz)?w$", "x", "x")]                    // a group never contributes
     [InlineData("^go [a-z]+ now$", "go ", " now")]
-    [InlineData("^ab{2}c$", "a", "a")]                        // b{2}: the quantified atom leaves; the rest is skipped
+    [InlineData("^ab{2}c$", "a", "a")]                        // b{2}: the quantified atom leaves the run
+    [InlineData("^a{b}c$", "a{b}c", "a{b}c")]                 // not a quantifier: literal braces
+    [InlineData("^ab{2,}c$", "a", "a")]
     [InlineData("^ab+?c$", "a", "a")]                         // lazy quantifier
     [InlineData("pay (\\d+) euros", "", " euros")]            // unanchored: no prefix, still a required literal
     [InlineData("^\\s*hello$", "", "hello")]
@@ -45,6 +47,7 @@ public sealed class StepBindingIndexTests
     [InlineData("^\\p{L}abc$")]
     [InlineData("^a(b$")]                   // unbalanced
     [InlineData("^a[bc$")]
+    [InlineData("abcdefghij{foo|bar}")]     // a literal '{' does not hide the top-level '|' (found in playwright-bdd)
     public void Unreadable_patterns_yield_nothing(string pattern)
     {
         var (p, l) = RegexLiterals.Analyze(pattern, RegexOptions.CultureInvariant);
@@ -65,6 +68,7 @@ public sealed class StepBindingIndexTests
         "the", "user", "cart", "item", " ", " ", " ", "s", "a", "ab", "\\d+", "(\\d+)", "(\\w+)", "\\s*", ".*", "(.+?)",
         "s?", "(?:s)?", "(a|b)", "[ab]", "[^x]", "\\.", "\\(", "\\)", "{2}", "+", "+?", "?", "\\b", "x{1,2}", "(?:the|a)",
         "\"([^\"]*)\"", "#", "-", "\\-", "(?i)", "|", "$", "^", "\\x61", "(a)\\1",
+        "{", "}", "{a|b}", "{ab}", "{1,}", "a{", "{x|", // literal braces vs quantifiers — a literal '{' once hid a '|'
     };
 
     private static readonly string[] CukeTokens =
@@ -75,7 +79,7 @@ public sealed class StepBindingIndexTests
     private static readonly string[] TextTokens =
     {
         "the", "user", "cart", "item", "items", "logs", "in", "a", "b", "ab", "abb", "s", "x", "xx", " ", " ", " ", "1", "42",
-        "-3", "4.5", ".", "(", ")", "\"q\"", "'w'", "#", "-", "THE", "Cart",
+        "-3", "4.5", ".", "(", ")", "\"q\"", "'w'", "#", "-", "THE", "Cart", "{", "}", "a}", "{a", "b}",
     };
 
     [Fact]
@@ -138,7 +142,7 @@ public sealed class StepBindingIndexTests
 
     // Unbounded repetition. Two of them in one random pattern can backtrack exponentially on a non-matching text,
     // which only measures the regex engine; one per pattern keeps every construct in play and the test fast.
-    private static readonly HashSet<string> Unbounded = new() { "\\d+", "(\\d+)", "(\\w+)", "\\s*", ".*", "(.+?)", "+", "+?", "{}", "{string}", "{word}" };
+    private static readonly HashSet<string> Unbounded = new() { "\\d+", "(\\d+)", "(\\w+)", "\\s*", ".*", "(.+?)", "+", "+?", "{1,}", "{}", "{string}", "{word}" };
 
     private static string Compose(Random r, string[] tokens, int count)
     {
