@@ -235,6 +235,8 @@ public static class MapContract
                 f.Error("meta_missing", $"meta key '{key}' is missing or empty.");
         if (meta.TryGetValue(MapSchema.MetaGeneratedUtc, out var stamp) && stamp is { Length: > 0 } && !UtcStamp.IsMatch(stamp))
             f.Error("meta_generated_utc", $"meta generated_utc must be UTC 'yyyy-MM-ddTHH:mm:ssZ'; found '{stamp}'.");
+        if (meta.TryGetValue("step_regex_match", out var match) && match is not ("anchored" or "unanchored"))
+            f.Error("meta_step_regex_match", $"meta step_regex_match must be 'anchored' or 'unanchored'; found '{match}'.");
 
         return f.ErrorCount == 0;
     }
@@ -389,12 +391,14 @@ public static class MapContract
 
     private static void CheckAgreement(MapDocument doc, Findings f)
     {
-        // Re-bind every scenario step with the consumers' matcher (resolve_step, impact via binds_to).
+        // Re-bind every scenario step with the consumers' matcher (resolve_step, impact via binds_to), under the
+        // map's own regex semantics (meta step_regex_match).
+        var anchorRegex = StepMatcher.AnchorsRegex(doc.Meta);
         var compiled = doc.StepDefinitions
             .Select(sd => (sd.Id, Compiled: StepMatcher.Compile(new StepBinding(
                 BindingKeyword.StepDefinition, sd.Expression,
                 sd.ExpressionKind == ExpressionKinds.CucumberExpression ? ExpressionKind.CucumberExpression : ExpressionKind.Regex,
-                sd.Id.ToString()))))
+                sd.Id.ToString()), anchorRegex)))
             .ToList();
 
         var uncompilable = compiled.Where(c => c.Compiled is null).Select(c => c.Id).ToList();

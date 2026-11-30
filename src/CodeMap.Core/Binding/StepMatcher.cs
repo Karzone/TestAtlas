@@ -128,12 +128,24 @@ public static class StepMatcher
     }
 
     /// <summary>Precompile a binding to its anchored regex once, for reuse across many steps.</summary>
-    public static CompiledBinding? Compile(StepBinding binding)
+    public static CompiledBinding? Compile(StepBinding binding) => Compile(binding, anchorRegex: true);
+
+    /// <summary>
+    /// Precompile a binding. <paramref name="anchorRegex"/> says how a <em>regex</em> expression matches: anchored
+    /// to the whole step text (Reqnroll / SpecFlow, the default) or found anywhere in it (cucumber-js and
+    /// playwright-bdd, where <c>/cart/</c> matches "the cart is empty"). A map records which in its
+    /// <c>step_regex_match</c> meta key — see <see cref="AnchorsRegex"/>. Cucumber expressions are always whole-text.
+    /// </summary>
+    public static CompiledBinding? Compile(StepBinding binding, bool anchorRegex)
     {
         if (binding is null) return null;
-        var regex = TryBuildRegex(binding);
+        var regex = TryBuildRegex(binding, anchorRegex);
         return regex is null ? null : new CompiledBinding(binding, regex);
     }
+
+    /// <summary>The map's regex semantics: <c>meta.step_regex_match</c> = <c>unanchored</c> turns anchoring off.</summary>
+    public static bool AnchorsRegex(IReadOnlyDictionary<string, string> meta)
+        => !(meta.TryGetValue("step_regex_match", out var v) && string.Equals(v, "unanchored", StringComparison.Ordinal));
 
     /// <summary>Match a step against precompiled bindings (the scalable path).</summary>
     public static MatchResult Match(ScenarioStepInput step, IReadOnlyList<CompiledBinding> compiled)
@@ -175,13 +187,13 @@ public static class StepMatcher
         return new MatchResult(confidence, matches);
     }
 
-    private static Regex? TryBuildRegex(StepBinding binding)
+    private static Regex? TryBuildRegex(StepBinding binding, bool anchorRegex)
     {
         try
         {
             var pattern = binding.Kind == ExpressionKind.CucumberExpression
                 ? CucumberExpression.ToRegex(binding.Expression)
-                : AnchorRegex(binding.Expression ?? string.Empty);
+                : anchorRegex ? AnchorRegex(binding.Expression ?? string.Empty) : binding.Expression ?? string.Empty;
 
             // Culture-invariant so matching is deterministic across machines/locales.
             return new Regex(pattern, RegexOptions.CultureInvariant);
@@ -305,7 +317,8 @@ internal static class CucumberExpression
         "int" => "(-?\\d+)",
         "float" or "double" or "bigdecimal" => "(-?\\d*\\.?\\d+)",
         "word" => "([^\\s]+)",
-        "string" => "(\"[^\"]*\"|'[^']*')",
+        // As official Cucumber Expressions (JS and .NET): a backslash escapes the quote inside the string.
+        "string" => "(\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*')",
         // Anonymous {} and any custom/unknown type: capture a non-empty run (non-greedy so
         // trailing literals in the same expression still bind).
         _ => "(.+?)"

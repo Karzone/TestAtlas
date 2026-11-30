@@ -6,7 +6,8 @@ class?"*, *"which scenarios hit this endpoint?"*, *"does a step for this phrase 
 human running a query.
 
 Read-only. It never re-indexes or writes; it reads the same map the `report`/`map`/`impact` commands do,
-via `MapReader` + `ImpactAnalyzer` + `StepMatcher`. Ship identity: a dotnet tool `testatlas-mcp` (project
+via `MapReader` + `ImpactAnalyzer` + `StepMatcher`. `resolve_step` honours the map's `step_regex_match`
+meta key, so a regex step in a TypeScript map matches unanchored, as cucumber-js does. Ship identity: a dotnet tool `testatlas-mcp` (project
 `CodeMap.Mcp`, namespace `TestAtlas.Mcp`). Because it reads only the public schema
 ([`docs/schema.md`](../docs/schema.md)), it serves a map written by any conforming indexer — the C#
 indexer or the TypeScript one — unchanged.
@@ -76,6 +77,5 @@ agent; tools with a `limit` argument clamp it to `1..200`. Deterministic: same m
 
 ## Later
 
-`resources` for whole-map export, streaming progress for very large maps, and language-neutral wording in
-the instructions and tool descriptions (they still say ".NET" and "C# class/method" although the server
-serves TypeScript maps too). Each is additive over the same read-only seam.
+`resources` for whole-map export and streaming progress for very large maps. Each is additive over the same
+read-only seam.

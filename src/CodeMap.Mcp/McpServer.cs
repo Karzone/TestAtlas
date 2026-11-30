@@ -31,7 +31,7 @@ public sealed class McpServer
     private const int MaxRows = 200; // cap any list response so a huge map can't flood the agent
 
     private const string Instructions =
-        "TestAtlas is a prebuilt map of this .NET test-automation solution: features, scenarios, step definitions, " +
+        "TestAtlas is a prebuilt map of this test-automation solution (.NET or TypeScript): features, scenarios, step definitions, " +
         "tags, page objects, API endpoints and how they connect. Use these tools first, instead of grep or reading " +
         "files, for any question about the tests: finding, listing or counting the scenarios or steps for a feature " +
         "or keyword (search_scenarios, search_steps), reading a scenario (get_scenario), checking whether a step " +
@@ -265,7 +265,7 @@ public sealed class McpServer
             "Resolve a Gherkin step phrase to the EXISTING step definition(s) that would bind it — the same way the runner does " +
             "(regex/cucumber expression, keyword-agnostic). Use this BEFORE writing a new step so an agent reuses what already exists " +
             "instead of authoring a duplicate. status is 'exact' (one binding — reuse it), 'ambiguous' (several match — a conflict to " +
-            "resolve), or 'none' (nothing binds — returns existing step definitions ranked by shared terms, to adapt rather than duplicate). Each match returns the expression, the C# " +
+            "resolve), or 'none' (nothing binds — returns existing step definitions ranked by shared terms, to adapt rather than duplicate). Each match returns the expression, the " +
             "class/method, the method parameters, the argument values captured from the phrase, and file:line.",
             new
             {
@@ -296,7 +296,7 @@ public sealed class McpServer
 
         new("get_step_definition",
             "Full detail of step definition(s) whose expression contains the given text: keyword, expression kind, method parameters, " +
-            "C# class/method/signature, file:line, and the scenarios that currently use it (usage count). Use to inspect a step before reusing or changing it.",
+            "class/method/signature, file:line, and the scenarios that currently use it (usage count). Use to inspect a step before reusing or changing it.",
             new
             {
                 type = "object",
@@ -461,6 +461,7 @@ public sealed class McpServer
         // StepDefinition id via the binding Reference. This reuses the exact matcher the indexer binds
         // with, so "would this phrase bind?" matches runtime resolution (regex/cucumber, keyword-agnostic).
         var compiled = new List<CompiledBinding>(_doc.StepDefinitions.Count);
+        var anchorRegex = StepMatcher.AnchorsRegex(_doc.Meta); // cucumber-js maps match regex steps unanchored
         foreach (var sd in _doc.StepDefinitions)
         {
             var binding = new StepBinding(
@@ -468,7 +469,7 @@ public sealed class McpServer
                 sd.Expression,
                 sd.ExpressionKind == ExpressionKinds.CucumberExpression ? ExpressionKind.CucumberExpression : ExpressionKind.Regex,
                 Reference: sd.Id.ToString());
-            var c = StepMatcher.Compile(binding);
+            var c = StepMatcher.Compile(binding, anchorRegex);
             if (c is not null) compiled.Add(c);
         }
 

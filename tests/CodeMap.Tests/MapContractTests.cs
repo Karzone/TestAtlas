@@ -110,6 +110,7 @@ public sealed class MapContractTests : IClassFixture<IndexedFixtureSolution>
         new object[] { "UPDATE methods SET line_end = 'end' WHERE id = 1;", "column_type" },
         new object[] { "DELETE FROM meta WHERE key = 'input_hash';", "meta_missing" },
         new object[] { "UPDATE meta SET value = '2026-01-01 10:00' WHERE key = 'generated_utc';", "meta_generated_utc" },
+        new object[] { "INSERT INTO meta(key, value) VALUES ('step_regex_match', 'sometimes');", "meta_step_regex_match" },
         new object[] { "UPDATE classes SET kind = 'widget' WHERE id = 1;", "vocabulary" },
         new object[] { "UPDATE step_definitions SET expression_kind = 'glob' WHERE id = 1;", "vocabulary" },
         new object[] { "UPDATE edges SET edge_kind = 'calls' WHERE id = 1;", "vocabulary" },
@@ -176,6 +177,15 @@ public sealed class MapContractTests : IClassFixture<IndexedFixtureSolution>
         new object[] { "UPDATE methods SET kind = 'other' WHERE kind = 'step_definition';", "step_method_kind" },
         new object[] { "UPDATE classes SET kind = 'helper' WHERE kind = 'step_class';", "step_class_kind" },
         new object[] { "UPDATE classes SET file_path = '/home/someone/' || file_path WHERE id = 1;", "path_absolute" },
+        // The fixture's bindings are whole-text; declaring cucumber-js regex semantics changes what the consumers'
+        // matcher binds (an unanchored regex now also matches longer step texts), and the contract notices.
+        new object[]
+        {
+            "INSERT INTO meta(key, value) VALUES ('step_regex_match', 'unanchored'); " +
+            "UPDATE step_definitions SET expression = 'e', expression_kind = 'regex' WHERE id = (SELECT min(to_id) FROM edges WHERE edge_kind = 'binds_to' AND confidence = 'exact'); " +
+            "UPDATE search_steps SET expression = 'e' WHERE rowid = (SELECT min(to_id) FROM edges WHERE edge_kind = 'binds_to' AND confidence = 'exact');",
+            "binding_disagreement",
+        },
     };
 
     [Theory]

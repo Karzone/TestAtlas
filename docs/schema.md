@@ -66,7 +66,14 @@ Required keys, all non-empty:
 | `solution_path` | Absolute path of the indexed input: the `.sln` / `.csproj`, or the TypeScript repository root. `report` shows it relative to where it runs. |
 | `input_hash` | A content hash of every input file the run read, so consumers can detect a stale map. Format is the indexer's own. |
 
-An indexer may add keys of its own (the TypeScript indexer adds `language`).
+Optional keys consumers read:
+
+| Key | Value |
+|---|---|
+| `step_regex_match` | How a `regex` step expression matches a step's text: `anchored` (the whole text — Reqnroll and SpecFlow; the default when the key is absent) or `unanchored` (anywhere in it — cucumber-js and playwright-bdd, where `/cart/` matches "the cart is empty"). `resolve_step` and the contract's agreement check honour it. Any other value is an error. |
+| `language` | The indexed language, e.g. `typescript`. Informational. |
+
+An indexer may add keys of its own; consumers ignore keys they don't know.
 
 ### `projects`
 
@@ -137,10 +144,12 @@ One row per binding: a method with `[Given]` and `[When]` yields two rows.
 | `line_start` | integer | no | Line of the binding. |
 
 Every expression must compile in the consumers' matcher
-([`StepMatcher`](../src/CodeMap.Core/Binding/StepMatcher.cs), .NET regex semantics, regex anchored as a
-whole-text match) or `resolve_step` can never return it (warning `expression_uncompilable`). Its cucumber
-expression support covers `{int} {float} {word} {string} {}` and custom `{type}`, optional text `(s)`,
-alternation `a/b` and `\` escapes.
+([`StepMatcher`](../src/CodeMap.Core/Binding/StepMatcher.cs), .NET regex semantics; a regex is anchored to the
+whole text unless `meta.step_regex_match` says `unanchored`) or `resolve_step` can never return it (warning
+`expression_uncompilable`). Its cucumber expression support covers `{int} {float} {word} {string} {}` and
+custom `{type}` (matched as any non-empty text), optional text `(s)`, alternation `a/b` and `\` escapes; a
+`{string}` may contain escaped quotes (`"say \"hi\""`). A regex with the `/i` flag is stored with a leading
+`(?i)`, which .NET reads inline.
 
 ### `features`
 
@@ -245,7 +254,7 @@ Warnings and errors from the run, so CI need not parse the console.
 |---|---|---|---|
 | `id` | integer | no | Primary key. |
 | `severity` | text | no | `warning` · `error`. |
-| `code` | text | no | A stable code, e.g. `feature_parse_error`, `project_load_failed`, `source_parse_error`. |
+| `code` | text | no | A stable code, e.g. `feature_parse_error`, `project_load_failed`, `source_parse_error`, `step_expression_invalid`, `step_expression_unsupported`. |
 | `message` | text | no | Human-readable detail. |
 | `location` | text | yes | A path or path:line, when there is one. |
 

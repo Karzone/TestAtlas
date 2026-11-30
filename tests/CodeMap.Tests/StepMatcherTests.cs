@@ -174,6 +174,17 @@ public sealed class StepMatcherTests
             StepKeyword.Given, "x",
             new[] { Rx(BindingKeyword.Given, "([unclosed", "bad") },
             MatchConfidence.Unbound, Array.Empty<string>()),
+
+        // {string} follows official Cucumber Expressions: a backslash escapes the quote inside the string.
+        new("{string} with an escaped double quote", StepKeyword.Given, "I type \"say \\\"hi\\\"\" now",
+            new[] { Cuke(BindingKeyword.Given, "I type {string} now", "s") },
+            MatchConfidence.Exact, new[] { "s" }, new[] { "\"say \\\"hi\\\"\"" }),
+        new("{string} with an escaped single quote", StepKeyword.Given, "I type 'it\\'s' now",
+            new[] { Cuke(BindingKeyword.Given, "I type {string} now", "s") },
+            MatchConfidence.Exact, new[] { "s" }, new[] { "'it\\'s'" }),
+        new("{string} does not run past its closing quote", StepKeyword.Given, "I type \"a\" and \"b\"",
+            new[] { Cuke(BindingKeyword.Given, "I type {string} and {string}", "s") },
+            MatchConfidence.Exact, new[] { "s" }, new[] { "\"a\"", "\"b\"" }),
     };
 
     public static IEnumerable<object[]> Cases() => Table.Select(c => new object[] { c });
@@ -196,6 +207,28 @@ public sealed class StepMatcherTests
             var single = Assert.Single(result.Matches);
             Assert.Equal(c.Params, single.Parameters.ToArray());
         }
+    }
+
+    [Fact]
+    public void Regex_anchoring_follows_the_map()
+    {
+        // Reqnroll / SpecFlow anchor a regex step to the whole text; cucumber-js finds it anywhere.
+        var binding = Rx(BindingKeyword.Given, "cart", "r");
+        var step = new ScenarioStepInput(StepKeyword.Given, "the cart is empty");
+
+        var anchored = StepMatcher.Match(step, new[] { StepMatcher.Compile(binding, anchorRegex: true)! });
+        Assert.Equal(MatchConfidence.Unbound, anchored.Confidence);
+
+        var unanchored = StepMatcher.Match(step, new[] { StepMatcher.Compile(binding, anchorRegex: false)! });
+        Assert.Equal(MatchConfidence.Exact, unanchored.Confidence);
+
+        // Cucumber expressions are whole-text either way.
+        var cuke = StepMatcher.Compile(Cuke(BindingKeyword.Given, "cart", "c"), anchorRegex: false)!;
+        Assert.Equal(MatchConfidence.Unbound, StepMatcher.Match(step, new[] { cuke }).Confidence);
+
+        Assert.True(StepMatcher.AnchorsRegex(new Dictionary<string, string>()));
+        Assert.True(StepMatcher.AnchorsRegex(new Dictionary<string, string> { ["step_regex_match"] = "anchored" }));
+        Assert.False(StepMatcher.AnchorsRegex(new Dictionary<string, string> { ["step_regex_match"] = "unanchored" }));
     }
 
     [Theory]
