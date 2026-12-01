@@ -40,11 +40,23 @@ one per language; the `testatlas` tools and this plugin's MCP server read either
    repository, and needs **Node.js 22.16 or later in the 22 line, or 24 or later**: check
    `node --version` first, and if it is older or missing, say so and stop.
    - If `command -v testatlas-ts` finds it, use `testatlas-ts`.
-   - Else, if `$HOME/.testatlas/TestAtlas/indexers/typescript/bin/testatlas-ts.js` exists, use
-     `node "$HOME/.testatlas/TestAtlas/indexers/typescript/bin/testatlas-ts.js"`.
-   - Else offer to install it there, and run these when the person agrees. They fetch only the
-     indexer's folder of the TestAtlas repository from github.com and its dependencies from
-     npmjs.org (about 30 MB), and write only under `$HOME/.testatlas`:
+   - Else, if `$HOME/.testatlas/TestAtlas/indexers/typescript/bin/testatlas-ts.js` exists (installed
+     by the fallback below), use `node "$HOME/.testatlas/TestAtlas/indexers/typescript/bin/testatlas-ts.js"`.
+   - Else check whether npm has it: `npm view testatlas-ts version`. If that prints a version, offer to
+     install it from npm, and run this when the person agrees (it reaches only npmjs.org, about 25 MB):
+
+     ```bash
+     npm install --global testatlas-ts
+     ```
+
+     Then use `testatlas-ts`. If the global install is refused (`EACCES`: the global folder needs
+     administrator rights), do not use `sudo`; run it without installing instead:
+     `npx --yes testatlas-ts` in place of `testatlas-ts` (npm caches it after the first run). To
+     update later: `npm install --global testatlas-ts@latest`.
+   - Else (npm has no such package, or npmjs.org cannot be reached) offer the fallback: install it from
+     the TestAtlas repository, and run these when the person agrees. They fetch only the indexer's
+     folder from github.com and its dependencies from npmjs.org (about 30 MB), and write only under
+     `$HOME/.testatlas`:
 
      ```bash
      git clone --depth 1 --filter=blob:none --sparse https://github.com/Karzone/TestAtlas.git "$HOME/.testatlas/TestAtlas"
@@ -58,12 +70,13 @@ one per language; the `testatlas` tools and this plugin's MCP server read either
      npm ci --omit=dev --prefix "$HOME/.testatlas/TestAtlas/indexers/typescript"
      ```
 
-     To update an installed copy later: `git -C "$HOME/.testatlas/TestAtlas" pull --ff-only`, then
-     the `npm ci` line again.
-4. **TypeScript: index.** From the project root run, with the command found in step 3:
+     To update that copy later: `git -C "$HOME/.testatlas/TestAtlas" pull --ff-only`, then the
+     `npm ci` line again.
+4. **TypeScript: index.** From the project root run, with the command found in step 3
+   (`testatlas-ts`, `npx --yes testatlas-ts`, or `node "$HOME/.testatlas/…/testatlas-ts.js"`):
 
    ```bash
-   node "$HOME/.testatlas/TestAtlas/indexers/typescript/bin/testatlas-ts.js" index . --output codemap.db
+   testatlas-ts index . --output codemap.db
    ```
 
    It indexes every `package.json` package under the root as a project and skips `node_modules`,

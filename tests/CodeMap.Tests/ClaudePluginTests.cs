@@ -58,6 +58,15 @@ public sealed class ClaudePluginTests
         using var package = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "indexers", "typescript", "package.json")));
         Assert.Equal("^22.16.0 || >=24.0.0", package.RootElement.GetProperty("engines").GetProperty("node").GetString());
         Assert.Contains("Node.js 22.16 or later in the 22 line, or 24 or later", skill);
+
+        // npm first, under the package's real name and command; the repository clone only as the fallback
+        // for when npm has no such package or cannot be reached.
+        var name = package.RootElement.GetProperty("name").GetString();
+        Assert.True(package.RootElement.GetProperty("bin").TryGetProperty(name!, out _), "the package's command is named after it");
+        foreach (var command in new[] { $"npm view {name} version", $"npm install --global {name}", $"npx --yes {name}" })
+            Assert.Contains(command, skill);
+        Assert.True(skill.IndexOf($"npm install --global {name}", StringComparison.Ordinal) < skill.IndexOf("git clone", StringComparison.Ordinal),
+            "the skill offers npm before the repository clone");
     }
 
     [Fact]

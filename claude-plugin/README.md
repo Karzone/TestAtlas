@@ -34,8 +34,10 @@ After installing them, reconnect the `testatlas` server from `/mcp` (it failed t
 command was missing) or restart the session.
 
 For a TypeScript project the plugin also needs Node.js 22.16+ or 24+. The first `/testatlas:index` there
-offers to fetch the TypeScript indexer (`testatlas-ts`, the `indexers/typescript` folder of this
-repository) into `~/.testatlas` and install its dependencies, and runs that on your go-ahead.
+offers to install the TypeScript indexer and runs that on your go-ahead: `npm install --global
+testatlas-ts` (or `npx testatlas-ts` where global installs are not allowed). Until the package is on npm,
+or where npmjs.org cannot be reached, it fetches the indexer from this repository into `~/.testatlas`
+instead.
 
 Open Claude Code at the root of a solution or TypeScript project and run `/testatlas:index` once. From then on the
 `testatlas` tools answer from the map, and every session opens with a note saying whether the map is
@@ -48,7 +50,7 @@ browser.
 | --- | --- |
 | MCP server `testatlas` | `testatlas-mcp` with no arguments; it serves the `codemap.db` at the project root. 11 read-only tools: `resolve_step`, `step_catalog`, `impact`, `search_steps`, `search_scenarios`, `get_scenario`, `get_step_definition`, `list_tags`, `list_endpoints`, `project_dependencies`, `stats`. |
 | Skill `testatlas` | Tells Claude which tool to call before writing a step, composing a scenario, or changing a class, step or endpoint. |
-| Skill `index` (`/testatlas:index`) | Builds or rebuilds the map: `testatlas index` for a .NET solution, `testatlas-ts index` for a TypeScript / JavaScript project (installing it into `~/.testatlas` first, if you agree). |
+| Skill `index` (`/testatlas:index`) | Builds or rebuilds the map: `testatlas index` for a .NET solution, `testatlas-ts index` for a TypeScript / JavaScript project (installing it first from npm, or from this repository into `~/.testatlas`, if you agree). |
 | Skill `report` (`/testatlas:report`) | Writes `codemap.html`, a self-contained drill-down of features, scenarios, bindings, class kinds and endpoints, and on request `codemap-map.html`, the project dependency graph. Builds the map first if it is missing or stale. |
 | `SessionStart` hook | In a project with a `*.sln`, reports whether the map is missing, fresh or stale. In a project without one, reports only on a map already at the root (a TypeScript map): fresh, or stale with the changed files. Silent elsewhere, so it stays quiet in JavaScript projects that are not TestAtlas projects. Always exits 0. |
 
