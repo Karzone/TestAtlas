@@ -1,7 +1,7 @@
 {
   "name": "testatlas",
   "displayName": "TestAtlas",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "A queryable map of your test-automation project for Claude - .NET (Reqnroll, SpecFlow, NUnit, xUnit, MSTest) or TypeScript (cucumber-js, playwright-bdd, Playwright Test): find existing steps before writing new ones, trace the blast radius of a change, and keep the map fresh. Needs the .NET 8 SDK and two global tools (dotnet tool install --global TestAtlas.Cli / TestAtlas.Mcp), and Node.js 22.16+ or 24+ for TypeScript; the plugin tells you when something is missing.",
   "author": {
     "name": "Karzone",
