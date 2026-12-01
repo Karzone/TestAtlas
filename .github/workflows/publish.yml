@@ -34,12 +34,23 @@ jobs:
         with:
           user: Karzone   # your NuGet.org account (the Package Owner)
 
+      # One package at a time, each with 15 minutes to upload. The v0.1.16 release timed out twice at the
+      # default 300 s while uploading the 26 MB TestAtlas.Cli package (0.1.15, the same size, took 3 s), and
+      # the shared glob push then never reached TestAtlas.Mcp. --skip-duplicate keeps a re-run safe when
+      # one package already went through.
       - name: Push to NuGet.org
-        run: >
-          dotnet nuget push "artifacts/*.nupkg"
-          --api-key ${{ steps.login.outputs.NUGET_API_KEY }}
-          --source https://api.nuget.org/v3/index.json
-          --skip-duplicate
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          set -euo pipefail
+          for pkg in artifacts/*.nupkg; do
+            echo "Pushing $pkg ($(du -h "$pkg" | cut -f1))"
+            dotnet nuget push "$pkg" \
+              --api-key "$NUGET_API_KEY" \
+              --source https://api.nuget.org/v3/index.json \
+              --skip-duplicate \
+              --timeout 900
+          done
 
       # --- List the server in the Official MCP Registry so it shows in Visual Studio's
       #     MCP Server Manager and other registry-aware clients. GitHub OIDC — no secret. ---
