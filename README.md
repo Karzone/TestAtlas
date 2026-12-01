@@ -164,6 +164,9 @@ node TestAtlas/indexers/typescript/bin/testatlas-ts.js index path/to/your-repo -
 testatlas report codemap.db
 ```
 
+With the [Claude Code plugin](claude-plugin/), `/testatlas:index` does this for you: in a TypeScript
+project it offers to fetch the indexer into `~/.testatlas`, then builds the map.
+
 What it recognises, its limits, and its evaluation on real repositories are in
 [its README](indexers/typescript/README.md).
 

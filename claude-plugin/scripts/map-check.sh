@@ -59,13 +59,11 @@ fi
 out=$("$PY" "$checker" "$db" 2>/dev/null)
 case $? in
     0) echo "TestAtlas map is fresh ($db). For any question about which tests, scenarios, step definitions, tags or endpoints exist in this project - finding, listing, counting, or checking coverage - call the testatlas MCP tools (search_scenarios, search_steps, get_scenario, impact) first instead of searching the files with grep: the map answers in one call and returns file:line. Read source files only where the map points." ;;
-    1) if [ "$has_sln" = 1 ]; then
-           echo "TestAtlas map is STALE - source changed since it was built. Run /testatlas:index before trusting the testatlas tools."
+    1) echo "TestAtlas map is STALE - source changed since it was built. Run /testatlas:index before trusting the testatlas tools."
+       if [ "$has_sln" = 1 ]; then
            echo "$out" | head -5
        else
-           # /testatlas:index drives the .NET indexer; a TypeScript map is rebuilt with testatlas-ts.
-           echo "TestAtlas map is STALE - source changed since it was built. Rebuild it with the TypeScript indexer (testatlas-ts, in indexers/typescript of the TestAtlas repository; Node.js 22.16+ or 24+) before trusting the testatlas tools:"
-           echo "$out" | grep '^Re-run:' | sed 's/^Re-run: */  /'
+           # A TypeScript map (no .sln): /testatlas:index picks the TypeScript indexer. Show the changed files.
            echo "$out" | sed -n '/^STALE/,/^$/p' | head -6
        fi ;;
     *) ;;   # unreadable map: the server will report it; say nothing here

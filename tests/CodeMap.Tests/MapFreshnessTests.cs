@@ -149,9 +149,8 @@ public sealed class MapFreshnessTests : IDisposable
         var (code, output) = RunHook(repo, withTools: true);
         Assert.Equal(0, code); // a stale map must never look like a broken hook
         Assert.Contains("STALE", output);
-        Assert.Contains("testatlas-ts index", output);
+        Assert.Contains("/testatlas:index", output); // the skill picks the TypeScript indexer for this project
         Assert.Contains("CartPage.ts", output);
-        Assert.DoesNotContain("/testatlas:index", output); // that skill drives the .NET indexer
     }
 
     [Fact]

@@ -40,7 +40,8 @@ The [Claude Code plugin](../claude-plugin/) runs the same checker as a `SessionS
 project with a `*.sln`, Claude is told at the start of every session whether the map is missing,
 fresh or stale, and to run `/testatlas:index` when it is not fresh. In a project without a solution
 file it speaks only when a map already sits at the root — a TypeScript map, built with `testatlas-ts` —
-and then says whether it is fresh, or stale with the `testatlas-ts index` command that rebuilds it.
+and then says whether it is fresh, or stale with the changed files and `/testatlas:index` to rebuild it
+(the skill runs the TypeScript indexer there).
 Anywhere else it says nothing, so it stays quiet in the JavaScript projects that are not TestAtlas
 projects.
 

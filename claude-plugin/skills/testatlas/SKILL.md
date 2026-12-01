@@ -1,12 +1,12 @@
 ---
 name: testatlas
-description: Use for any question about the tests in a .NET test-automation solution (Reqnroll, SpecFlow, NUnit, xUnit, MSTest, Playwright, RestSharp) - finding, identifying, listing or counting the tests, scenarios or step definitions for a feature or keyword, checking whether coverage exists, and before writing, changing or reviewing tests. Answers through the testatlas MCP tools instead of grep or reading files - existing step definitions, scenarios, tags, page objects and API endpoints - and traces which scenarios a change would affect.
+description: Use for any question about the tests in a test-automation project - .NET (Reqnroll, SpecFlow, NUnit, xUnit, MSTest, Playwright, RestSharp) or TypeScript / JavaScript (cucumber-js, playwright-bdd, Playwright Test) - finding, identifying, listing or counting the tests, scenarios or step definitions for a feature or keyword, checking whether coverage exists, and before writing, changing or reviewing tests. Answers through the testatlas MCP tools instead of grep or reading files - existing step definitions, scenarios, tags, page objects and API endpoints - and traces which scenarios a change would affect.
 ---
 
 # TestAtlas
 
-The `testatlas` MCP server serves a semantic map of the solution at the project root
-(`codemap.db`, built by `testatlas index`). Every tool is **read-only and offline**: nothing you
+The `testatlas` MCP server serves a semantic map of the project at the project root
+(`codemap.db`, built by `/testatlas:index` — the .NET or the TypeScript indexer). Every tool is **read-only and offline**: nothing you
 call here changes the code, the map or the network. Ask the map first; only open source files
 when the map has sent you to a specific `file:line`.
 
@@ -67,6 +67,7 @@ for `TestAtlas.Mcp`.
    scenarios in your answer.
 3. Prefer `get_scenario` / `get_step_definition` over reading feature and binding files; they return
    `file:line` when you do need the source.
-4. When the session-start note says the map is stale, or you have just changed `.cs` / `.feature`
-   files yourself, re-index with `/testatlas:index` before trusting any answer.
+4. When the session-start note says the map is stale, or you have just changed source (`.cs`, or
+   `.ts` / `.js`) or `.feature` files yourself, re-index with `/testatlas:index` before trusting any
+   answer.
 5. Results are capped at 200 rows; narrow the query rather than paging.
