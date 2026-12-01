@@ -2,16 +2,19 @@
 
 `testatlas-ts` indexes a TypeScript or JavaScript test-automation repository — **cucumber-js**,
 **playwright-bdd** and plain **Playwright Test** — into a TestAtlas map. The map is the same SQLite schema the
-C# indexer writes ([`docs/schema.md`](../../docs/schema.md)), so every TestAtlas consumer reads it unchanged:
+C# indexer writes ([`docs/schema.md`](https://github.com/Karzone/TestAtlas/blob/main/docs/schema.md)), so every TestAtlas consumer reads it unchanged:
 `testatlas stats`, `report`, `map`, `impact`, `search`, and the `testatlas-mcp` server for AI agents.
 
 Like the C# indexer it is static, offline and deterministic. It parses syntax only — no TypeScript program, no
 type checker, no `node_modules` — so a repository indexes before `npm install` has ever run.
 
 ```bash
-cd indexers/typescript && npm ci
-node bin/testatlas-ts.js index path/to/repo --output codemap.db
+npm install --global testatlas-ts
+testatlas-ts index path/to/repo --output codemap.db
 ```
+
+Or without installing: `npx testatlas-ts index path/to/repo --output codemap.db`. From a clone of the
+repository: `npm ci` in `indexers/typescript`, then `node bin/testatlas-ts.js index …`.
 
 Then read the map with the .NET tools:
 
@@ -49,7 +52,7 @@ To know when the map has gone stale, run `python scripts/check-map-age.py codema
 repository: it reads the map's language and checks the TypeScript and JavaScript sources, `.feature` files
 and `package.json` files the indexer reads. The Claude Code plugin's session-start note does the same for a
 `codemap.db` at the root of the project
-([keeping the map fresh](../../docs/keeping-the-map-fresh.md)).
+([keeping the map fresh](https://github.com/Karzone/TestAtlas/blob/main/docs/keeping-the-map-fresh.md)).
 
 ## What it recognises
 
@@ -94,15 +97,15 @@ them rather than hiding them:
 
 ## Evaluation
 
-**Hand-labelled sample — [`samples/TsShop`](../../samples/TsShop).** A five-package workspace covering
+**Hand-labelled sample — [`samples/TsShop`](https://github.com/Karzone/TestAtlas/blob/main/samples/TsShop).** A five-package workspace covering
 cucumber-js (World, hooks, regex and cucumber expressions, a custom parameter type, a `Rule`, an outline, an
 ambiguous step and an unbound one), playwright-bdd (fixtures and a decorator step class), an
 `APIRequestContext` / axios / `fetch` client package and plain Playwright API tests. The expected map was
-written down from reading the sample. [`test/e2e.test.js`](test/e2e.test.js) asserts **exact equality** on project kinds,
+written down from reading the sample. [`test/e2e.test.js`](https://github.com/Karzone/TestAtlas/blob/main/indexers/typescript/test/e2e.test.js) asserts **exact equality** on project kinds,
 all 19 class kinds, all 26 step bindings and every `uses_type`, `holds`, `inherits`, `references` and
 `calls_endpoint` edge: 100% precision and recall on each labelled dimension. The map passes
 `testatlas validate --contract` with no findings, and the .NET suite
-([`TypeScriptIndexerTests`](../../tests/CodeMap.Tests/TypeScriptIndexerTests.cs)) checks `impact`, the
+([`TypeScriptIndexerTests`](https://github.com/Karzone/TestAtlas/blob/main/tests/CodeMap.Tests/TypeScriptIndexerTests.cs)) checks `impact`, the
 report, the project map and the MCP tools against it.
 
 **Foreign repositories, never seen during development** (spec acceptance A2), indexed untouched with zero
