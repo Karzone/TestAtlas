@@ -45,6 +45,12 @@ testatlas-ts index [<repo-dir>] [options]   index a repository (default: the cur
 Exit codes are TestAtlas's: `0` ok · `1` completed with warnings · `2` fatal (nothing to index, unreadable
 root) · `3` bad arguments. Diagnostics are also written to the map's `diagnostics` table.
 
+To know when the map has gone stale, run `python scripts/check-map-age.py codemap.db` from the TestAtlas
+repository: it reads the map's language and checks the TypeScript and JavaScript sources, `.feature` files
+and `package.json` files the indexer reads. The Claude Code plugin's session-start note does the same for a
+`codemap.db` at the root of the project
+([keeping the map fresh](../../docs/keeping-the-map-fresh.md)).
+
 ## What it recognises
 
 | In the repository | In the map |

@@ -45,7 +45,7 @@ browser.
 | Skill `testatlas` | Tells Claude which tool to call before writing a step, composing a scenario, or changing a class, step or endpoint. |
 | Skill `index` (`/testatlas:index`) | Builds or rebuilds the map for the solution in the current project. |
 | Skill `report` (`/testatlas:report`) | Writes `codemap.html`, a self-contained drill-down of features, scenarios, bindings, class kinds and endpoints, and on request `codemap-map.html`, the project dependency graph. Builds the map first if it is missing or stale. |
-| `SessionStart` hook | In a project with a `*.sln`, reports whether the map is missing, fresh or stale. Silent elsewhere. Always exits 0. |
+| `SessionStart` hook | In a project with a `*.sln`, reports whether the map is missing, fresh or stale. In a project without one, reports only on a map already at the root (a TypeScript map from `testatlas-ts`): fresh, or stale with the command that rebuilds it. Silent elsewhere. Always exits 0. |
 
 ## Notes
 

@@ -14,14 +14,22 @@ pass ever gets slow on a very large solution, scope it with `--include` / `--exc
 python scripts/check-map-age.py [path/to/map.db]   # defaults to ./codemap.db, then ./atlas.db
 ```
 
-It reads the map's `generated_utc` + `solution_path`, then scans **authored** source
-(`*.cs` / `*.feature`) for anything modified since — ignoring generated files
-(`*.feature.cs`, `*.g.cs`, `*.designer.cs`), `bin`/`obj`, and any nested solution.
+It reads the map's `generated_utc` + `solution_path`, then scans **authored** source for anything
+modified since. What it scans follows the indexer that built the map:
+
+- **A .NET map** (`testatlas index`): `*.cs` / `*.feature` in the solution's folder, ignoring
+  generated files (`*.feature.cs`, `*.g.cs`, `*.designer.cs`), `bin`/`obj`, and any nested solution.
+- **A TypeScript map** (`testatlas-ts index`, recorded as `meta.language = typescript`):
+  `*.ts` / `*.tsx` / `*.js` / `*.jsx` / `*.mjs` / `*.cjs` / `*.mts` / `*.cts`, `*.feature` and
+  `package.json` under the repository root — skipping what that indexer skips: `node_modules`, every
+  dot-directory (`.git`, playwright-bdd's `.features-gen`), build and report output (`dist`, `build`,
+  `out`, `coverage`, `playwright-report`, `test-results`, …), `*.d.ts` and `*.min.js`. It never walks
+  into `node_modules`, so it stays fast on large workspaces.
 
 | Exit code | Meaning |
 |:--:|---|
 | `0` | **fresh** — no source changes since the map was built |
-| `1` | **stale** — re-run `testatlas index` |
+| `1` | **stale** — re-run the indexer that built it (the checker prints the command) |
 | `2` | **no map** — nothing to check |
 
 *(Python 3, stdlib only — runs on Windows, macOS, Linux.)*
@@ -30,8 +38,11 @@ It reads the map's `generated_utc` + `solution_path`, then scans **authored** so
 
 The [Claude Code plugin](../claude-plugin/) runs the same checker as a `SessionStart` hook: in a
 project with a `*.sln`, Claude is told at the start of every session whether the map is missing,
-fresh or stale, and to run `/testatlas:index` when it is not fresh. It says nothing in projects
-without a solution file.
+fresh or stale, and to run `/testatlas:index` when it is not fresh. In a project without a solution
+file it speaks only when a map already sits at the root — a TypeScript map, built with `testatlas-ts` —
+and then says whether it is fresh, or stale with the `testatlas-ts index` command that rebuilds it.
+Anywhere else it says nothing, so it stays quiet in the JavaScript projects that are not TestAtlas
+projects.
 
 ## Warn automatically after every pull (git hook)
 
