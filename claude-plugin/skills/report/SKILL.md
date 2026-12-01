@@ -1,13 +1,14 @@
 ---
 name: report
-description: Write the TestAtlas HTML report for the .NET solution in this project - a self-contained drill-down of features, scenarios, step bindings, class kinds and endpoints - and optionally the project dependency graph. Use when the person asks for the TestAtlas report, an HTML view or overview of the test suite, a drill-down of the map, or the dependency graph or map of the projects.
+description: Write the TestAtlas HTML report for the test-automation project here (.NET, or TypeScript / JavaScript with cucumber-js, playwright-bdd or Playwright Test) - a self-contained drill-down of features, scenarios, step bindings, class kinds and endpoints - and optionally the project dependency graph. Use when the person asks for the TestAtlas report, an HTML view or overview of the test suite, a drill-down of the map, or the dependency graph or map of the projects.
 ---
 
 # Write the TestAtlas report
 
 The report is one self-contained HTML file written from the map (`codemap.db`) by the `testatlas`
 command-line tool. It is not an MCP tool: run it in the shell. Nothing is uploaded and nothing but
-the HTML file is written.
+the HTML file is written. The same commands report on a map from either indexer — a .NET solution's
+or a TypeScript project's — so the steps below are the same for both.
 
 0. Check the tools are there: `command -v testatlas testatlas-mcp` (PowerShell:
    `Get-Command testatlas, testatlas-mcp`). If either is missing, offer these first and run them
@@ -22,8 +23,9 @@ the HTML file is written.
    ```
 
 1. Make sure there is a map to report on. If there is no `codemap.db` at the project root, or the
-   session-start note said the map is stale, or `.cs` / `.feature` files have changed since it was
-   built, build it first with `/testatlas:index`. Never run the report against a missing map.
+   session-start note said the map is stale, or source files (`.cs`, or `.ts` / `.js`) or `.feature`
+   files have changed since it was built, build it first with `/testatlas:index`, which picks the
+   indexer for this project. Never run the report against a missing map.
 2. From the project root run:
 
    ```bash

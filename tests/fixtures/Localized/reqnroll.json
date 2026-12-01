@@ -1,0 +1,6 @@
+{
+  // Reqnroll reads the feature language from here; the feature files carry no header.
+  "language": {
+    "feature": "de-DE",
+  },
+}

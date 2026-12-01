@@ -5,9 +5,10 @@
 # whether it is fresh. Stdout becomes context Claude can act on, so the wording is for Claude.
 #
 # A user-scoped plugin fires in EVERY project the person opens, so:
-#   - no *.sln in the project dir           -> say nothing
 #   - a *.sln but no codemap.db / atlas.db  -> one line: no map, run /testatlas:index
-#   - a map                                 -> the checker's own fresh / stale verdict
+#   - no *.sln and no map                   -> say nothing (most projects are not TestAtlas projects)
+#   - no *.sln but a map at the root        -> a TypeScript map (testatlas-ts): its fresh / stale verdict
+#   - a *.sln and a map                     -> the checker's own fresh / stale verdict
 #
 # Always exits 0: SessionStart only adds stdout as context on a clean exit, and a missing or
 # stale map must never look like a broken hook.
@@ -17,7 +18,15 @@ cd "$root" 2>/dev/null || exit 0
 
 has_sln=0
 for s in "$root"/*.sln; do [ -f "$s" ] && has_sln=1 && break; done
-[ "$has_sln" = 1 ] || exit 0
+
+db=""
+for cand in "$root/codemap.db" "$root/atlas.db"; do
+    [ -f "$cand" ] && db="$cand" && break
+done
+
+# Without a solution, only a map someone already built makes this a TestAtlas project (a TypeScript one,
+# indexed with testatlas-ts). Saying "no map" in every JavaScript project would be noise.
+[ "$has_sln" = 1 ] || [ -n "$db" ] || exit 0
 
 # The plugin registers the MCP server as `testatlas-mcp` on the PATH and the indexer as
 # `testatlas`; neither is installed by the plugin itself (they are .NET global tools). When
@@ -34,11 +43,6 @@ if [ -n "$missing" ]; then
     exit 0
 fi
 
-db=""
-for cand in "$root/codemap.db" "$root/atlas.db"; do
-    [ -f "$cand" ] && db="$cand" && break
-done
-
 if [ -z "$db" ]; then
     echo "TestAtlas: this .NET solution has no map (codemap.db) at the project root, so the testatlas tools cannot answer yet. Run /testatlas:index to build one."
     exit 0
@@ -54,8 +58,14 @@ fi
 
 out=$("$PY" "$checker" "$db" 2>/dev/null)
 case $? in
-    0) echo "TestAtlas map is fresh ($db). For any question about which tests, scenarios, step definitions, tags or endpoints exist in this solution - finding, listing, counting, or checking coverage - call the testatlas MCP tools (search_scenarios, search_steps, get_scenario, impact) first instead of searching the files with grep: the map answers in one call and returns file:line. Read source files only where the map points." ;;
-    1) echo "TestAtlas map is STALE - source changed since it was built. Run /testatlas:index before trusting the testatlas tools." ; echo "$out" | head -5 ;;
+    0) echo "TestAtlas map is fresh ($db). For any question about which tests, scenarios, step definitions, tags or endpoints exist in this project - finding, listing, counting, or checking coverage - call the testatlas MCP tools (search_scenarios, search_steps, get_scenario, impact) first instead of searching the files with grep: the map answers in one call and returns file:line. Read source files only where the map points." ;;
+    1) echo "TestAtlas map is STALE - source changed since it was built. Run /testatlas:index before trusting the testatlas tools."
+       if [ "$has_sln" = 1 ]; then
+           echo "$out" | head -5
+       else
+           # A TypeScript map (no .sln): /testatlas:index picks the TypeScript indexer. Show the changed files.
+           echo "$out" | sed -n '/^STALE/,/^$/p' | head -6
+       fi ;;
     *) ;;   # unreadable map: the server will report it; say nothing here
 esac
 exit 0

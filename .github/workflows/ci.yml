@@ -26,5 +26,39 @@ jobs:
       - name: Build
         run: dotnet build TestAtlas.sln --configuration Release --no-restore
 
+      # The cross-language tests (TypeScriptIndexerTests) run the TypeScript indexer and check its map against the
+      # schema contract and every .NET consumer. Locally they pass vacuously without node_modules; here they must run.
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22.x'
+
+      - name: Install the TypeScript indexer
+        working-directory: indexers/typescript
+        run: npm ci
+
       - name: Test
+        env:
+          TESTATLAS_REQUIRE_TS_INDEXER: '1'
         run: dotnet test TestAtlas.sln --configuration Release --no-build --verbosity normal
+
+  typescript-indexer:
+    name: TypeScript indexer (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: ['22.16.0', '24.x']   # 22.16.0: the oldest 22.x whose node:sqlite has FTS5 (engines floor)
+    defaults:
+      run:
+        working-directory: indexers/typescript
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test

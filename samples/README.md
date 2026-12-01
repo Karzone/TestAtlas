@@ -4,6 +4,31 @@ Small, real projects used to sanity-check the indexer against genuine framework 
 (not the synthetic shims in `tests/fixtures`). These are **not** part of `TestAtlas.sln`
 and are not built by CI — they're inputs you point the tool at.
 
+## TsShop — TypeScript test automation (cucumber-js, playwright-bdd, Playwright)
+
+A five-package npm workspace for the TypeScript indexer ([`indexers/typescript`](../indexers/typescript)):
+`pages` (Playwright page objects), `api-clients` (`APIRequestContext`, axios and `fetch` clients),
+`e2e-cucumber` (cucumber-js with a World, hooks, regex and cucumber expressions, a custom parameter type),
+`e2e-bdd` (playwright-bdd fixtures and a decorator step class) and `api-tests` (plain Playwright, no
+Gherkin). Its dependencies are never installed: the indexer reads syntax only.
+
+```bash
+(cd indexers/typescript && npm ci)
+node indexers/typescript/bin/testatlas-ts.js index samples/TsShop --output tsshop.db
+dotnet run --project src/CodeMap.Cli -- report tsshop.db
+dotnet run --project src/CodeMap.Cli -- impact tsshop.db --class CartPage
+```
+
+```
+Indexed 5 project(s): 19 class(es), 50 method(s), 20 step definition(s). gherkin: 3 feature(s), 9 scenario(s),
+26 step(s) (23 bound, 3 unbound). endpoints: 9.
+```
+
+The expected map — every class kind, binding and edge — is written out by hand in
+[`indexers/typescript/test/e2e.test.js`](../indexers/typescript/test/e2e.test.js), which asserts the indexer
+reproduces it exactly. `impact --class CartPage` finds five scenarios across both BDD frameworks: cucumber-js
+steps reach `CartPage` through the World (`this.cart`), playwright-bdd steps through the `cartPage` fixture.
+
 ## ReqnrollLoginDemo — a real Reqnroll project
 
 A genuine **Reqnroll.xUnit 2.1.0** project (real package, real `.feature`, real code-gen),

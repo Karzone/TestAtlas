@@ -44,6 +44,17 @@ public sealed class SolutionIndexer
 
         void Verbose(string m) => options.VerboseLog?.Invoke(m);
 
+        // Phase timings for --verbose: where an index run spends its time (workspace load vs. extraction vs. the
+        // solution-wide passes) is what decides which optimisation — incremental indexing included — pays off.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var phaseStart = TimeSpan.Zero;
+        void Phase(string name)
+        {
+            var now = clock.Elapsed;
+            Verbose($"phase {name}: {(now - phaseStart).TotalMilliseconds:F0} ms");
+            phaseStart = now;
+        }
+
         using var workspace = MSBuildWorkspace.Create();
         workspace.WorkspaceFailed += (_, e) =>
         {
@@ -96,6 +107,8 @@ public sealed class SolutionIndexer
                 IndexOutcome.Fatal);
         }
 
+        Phase("load (MSBuild workspace)");
+
         // Apply include/exclude project filters (globs over name + path).
         var selected = csProjects
             .Where(p => IsSelected(p, options))
@@ -144,6 +157,19 @@ public sealed class SolutionIndexer
                 await ExtractDocumentAsync(document, relDoc, holder, ct);
             }
 
+            // The project's configured feature language (reqnroll.json / specflow.json / App.config), for feature
+            // files without a `# language:` header. The config is an input: it changes what the map contains.
+            var featureLanguage = FeatureLanguageConfig.Read(projectDir);
+            if (featureLanguage is { } fl)
+            {
+                var configPath = Path.Combine(projectDir, fl.Source);
+                hasher.Add(ToRelative(rootDir, configPath), SafeRead(configPath));
+                if (GherkinFeatureParser.ResolveDialect(fl.Language) is null)
+                    diagnostics.Add(new DiagnosticEntity(DiagnosticSeverity.Warning, "feature_language_unknown",
+                        $"{fl.Source} sets the feature language '{fl.Language}', which is not a Gherkin dialect; its features are read as English.",
+                        ToRelative(rootDir, configPath)));
+            }
+
             // Discover + parse .feature files under the project (spec §4/§5.1). Optional layer:
             // a parse failure is a warning, never fatal (G4).
             foreach (var featurePath in EnumerateFeatureFiles(projectDir))
@@ -153,7 +179,7 @@ public sealed class SolutionIndexer
                 var relFeat = ToRelative(rootDir, featurePath);
                 hasher.Add(relFeat, content);
 
-                var parsed = GherkinFeatureParser.Parse(content);
+                var parsed = GherkinFeatureParser.Parse(content, featureLanguage?.Language);
                 if (parsed is null)
                 {
                     diagnostics.Add(new DiagnosticEntity(DiagnosticSeverity.Warning, "feature_parse_error",
@@ -165,6 +191,8 @@ public sealed class SolutionIndexer
 
             projectHolders.Add(holder);
         }
+
+        Phase("extract (syntax + .feature parse)");
 
         // ---- Reclassify workspace load messages now that we know which projects yielded content ----
         var loadedWithContent = new HashSet<string>(
@@ -357,8 +385,11 @@ public sealed class SolutionIndexer
             }
         }
 
+        Phase("classify + assign ids");
+
         // ---- binds_to: resolve each scenario step against its project's step definitions (spec §5.2) ----
         var edges = BuildBindingEdges(stepDefs, scenarioSteps);
+        Phase("bind steps");
 
         // ---- inherits / uses_type: the structural graph linking classes + their collaborators ----
         edges.AddRange(BuildStructuralEdges(classes, classInherits, methodUses, classHolds));
@@ -397,6 +428,8 @@ public sealed class SolutionIndexer
             .OrderBy(x => x.MethodId).ThenBy(x => x.EndpointId)
             .Select(x => new EdgeEntity(RefKinds.Method, x.MethodId, RefKinds.Endpoint, x.EndpointId,
                 EdgeKinds.CallsEndpoint, "")));
+
+        Phase("structural + endpoint edges");
 
         // ---- Outcome (spec §7 exit-code contract) ----
         var loadedCount = selected.Count;
@@ -442,6 +475,7 @@ public sealed class SolutionIndexer
             .Select(sd => StepMatcher.Compile(new StepBinding(
                 ToBindingKeyword(sd.Keyword), sd.Expression, ToExpressionKind(sd.ExpressionKind), sd.Id.ToString())))
             .Where(c => c is not null).Select(c => c!).ToList();
+        var index = new StepBindingIndex(compiled); // same answers as StepMatcher.Match, without every regex on every step
 
         foreach (var scenarioGroup in scenarioSteps.GroupBy(s => s.ScenarioId))
         {
@@ -451,7 +485,7 @@ public sealed class SolutionIndexer
                 var keyword = StepKeywords.Resolve(step.Keyword, previousPrimary);
                 previousPrimary = keyword;
 
-                var result = StepMatcher.Match(new ScenarioStepInput(keyword, step.Text), compiled);
+                var result = index.Match(new ScenarioStepInput(keyword, step.Text));
 
                 if (result.Confidence == MatchConfidence.Unbound)
                 {

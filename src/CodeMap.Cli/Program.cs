@@ -79,7 +79,9 @@ public static class Commands
 
         try
         {
+            var writeClock = System.Diagnostics.Stopwatch.StartNew();
             SqliteMapWriter.Write(result, output);
+            options.VerboseLog?.Invoke($"phase write map: {writeClock.Elapsed.TotalMilliseconds:F0} ms");
         }
         catch (Exception ex)
         {
@@ -225,8 +227,29 @@ public static class Commands
             return ExitCode.Fatal;
         }
 
-        Console.WriteLine($"valid TestAtlas map (schema v{version}): {dbPath}");
-        return ExitCode.Success;
+        if (!args.Contains("--contract"))
+        {
+            Console.WriteLine($"valid TestAtlas map (schema v{version}): {dbPath}");
+            return ExitCode.Success;
+        }
+
+        // The full schema contract (docs/schema.md): structure, integrity, and agreement with the consumers.
+        // This is the check a third-party indexer runs to prove its map works with every TestAtlas consumer.
+        var report = MapContract.Check(dbPath);
+        foreach (var f in report.Findings)
+            (f.Severity == ContractSeverity.Error ? Console.Error : Console.Out)
+                .WriteLine($"{(f.Severity == ContractSeverity.Error ? "error" : "warning")} [{f.Code}] {f.Message}");
+
+        if (!report.Passed)
+        {
+            Console.Error.WriteLine($"contract FAILED: {report.ErrorCount} error(s), {report.WarningCount} warning(s): {dbPath}");
+            return ExitCode.Fatal;
+        }
+
+        Console.WriteLine(report.WarningCount == 0
+            ? $"contract passed (schema v{version}): {dbPath}"
+            : $"contract passed with {report.WarningCount} warning(s) (schema v{version}): {dbPath}");
+        return report.WarningCount == 0 ? ExitCode.Success : ExitCode.Warnings;
     }
 
     public static int RunReport(string[] args)
@@ -519,7 +542,7 @@ public static class Commands
                   --config <file>     config file (default ./codemap.json if present)
                   --include <glob>    project name/path glob to include (repeatable)
                   --exclude <glob>    project name/path glob to exclude (repeatable)
-                  --verbose           per-project progress
+                  --verbose           per-project progress and phase timings
                   --quiet             errors only
               testatlas stats [<db>]      entity counts per project, unbound/ambiguous, diagnostics
               testatlas report [<db>]     write a self-contained HTML drill-down of the map
@@ -532,6 +555,7 @@ public static class Commands
                   --steps             step definitions only
                   --scenarios         scenarios only
               testatlas validate [<db>]   check the file is a supported TestAtlas map
+                  --contract          check the full schema contract (docs/schema.md); exit 1 on warnings, 2 on errors
 
             exit codes: 0 ok · 1 completed with warnings · 2 fatal · 3 bad arguments
             """);

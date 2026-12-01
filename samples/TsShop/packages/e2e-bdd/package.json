@@ -1,0 +1,8 @@
+{
+  "name": "@ts-shop/e2e-bdd",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": { "test": "npx bddgen && npx playwright test" },
+  "dependencies": { "@ts-shop/pages": "1.0.0" },
+  "devDependencies": { "@playwright/test": "^1.48.0", "playwright-bdd": "^8.0.0" }
+}

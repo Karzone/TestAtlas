@@ -1,6 +1,6 @@
 {
   "name": "testatlas",
-  "description": "TestAtlas for Claude Code: a queryable map of your .NET test-automation solution",
+  "description": "TestAtlas for Claude Code: a queryable map of your .NET or TypeScript test-automation project",
   "owner": { "name": "Karzone" },
   "plugins": [
     {

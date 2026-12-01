@@ -152,6 +152,27 @@ testatlas map           # writes codemap-map.html
 …and to serve it to your AI agent, continue to [MCP setup](#-use-it-from-an-ai-agent-mcp).
 
 <details>
+<summary><b>TypeScript test automation?</b> (cucumber-js, playwright-bdd, Playwright Test)</summary>
+
+Index it with the TypeScript indexer, [`testatlas-ts`](indexers/typescript) (Node.js 22.16+ or 24+). It writes the same
+map, so every command above and the MCP server read it unchanged:
+
+```bash
+git clone https://github.com/Karzone/TestAtlas.git
+(cd TestAtlas/indexers/typescript && npm ci)
+node TestAtlas/indexers/typescript/bin/testatlas-ts.js index path/to/your-repo --output codemap.db
+testatlas report codemap.db
+```
+
+With the [Claude Code plugin](claude-plugin/), `/testatlas:index` does this for you: in a TypeScript
+project it offers to fetch the indexer into `~/.testatlas`, then builds the map.
+
+What it recognises, its limits, and its evaluation on real repositories are in
+[its README](indexers/typescript/README.md).
+
+</details>
+
+<details>
 <summary><b>Or run from source</b> (no install)</summary>
 
 ```bash
@@ -259,7 +280,7 @@ source and every failure mode in [docs/troubleshooting.md](docs/troubleshooting.
 | `impact [<db>] --class\|--method\|--step\|--endpoint <target>` | Blast radius: scenarios affected by changing an entity. |
 | `report [<db>]` | Write a self-contained HTML drill-down of the map. |
 | `map [<db>]` | Write a self-contained project dependency graph (HTML). |
-| `validate [<db>]` | Check a file is a supported TestAtlas map. |
+| `validate [<db>] [--contract]` | Check a file is a supported TestAtlas map; `--contract` checks the full [schema contract](docs/schema.md) (any indexer's output). |
 
 <details>
 <summary><strong>Options &amp; exit codes</strong></summary>
@@ -382,7 +403,8 @@ packages are **TestAtlas**. Full specs: [`specs/codemap-indexer.md`](specs/codem
 - [x] **Indexer CLI** — C# indexer + documented, versioned SQLite schema
 - [x] **HTML visualization** — self-contained report + project map generated from the db
 - [x] **MCP server** — `testatlas-mcp` exposes the map to AI agents over stdio JSON-RPC (11 tools)
-- [ ] **Second-language indexer** — same schema, contract-tested
+- [x] **Second-language indexer** — [`testatlas-ts`](indexers/typescript) for TypeScript (cucumber-js, playwright-bdd, Playwright), same schema, checked by `testatlas validate --contract` ([schema](docs/schema.md))
+- [x] **Faster binding** — indexed step matching: a 10k-scenario solution indexes in ~10 s instead of ~39 s. Incremental indexing was measured and deferred ([spec §13](specs/codemap-indexer.md#13-roadmap-context-non-binding))
 
 **Deliberately not planned** (see [design tenets](#-design-tenets)): LLM-assisted analysis inside
 the indexer, network calls at index/query time, running or generating tests, and semantic

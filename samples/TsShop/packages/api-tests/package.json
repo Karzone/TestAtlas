@@ -1,0 +1,8 @@
+{
+  "name": "@ts-shop/api-tests",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": { "test": "playwright test" },
+  "dependencies": { "@ts-shop/api-clients": "1.0.0" },
+  "devDependencies": { "@playwright/test": "^1.48.0" }
+}

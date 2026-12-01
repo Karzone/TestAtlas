@@ -40,6 +40,41 @@ public sealed class ClaudePluginTests
     }
 
     [Fact]
+    public void The_index_skill_builds_TypeScript_maps_with_paths_and_versions_that_exist()
+    {
+        // The skill is prose Claude follows, so nothing compiles it: these are the facts in it that can drift.
+        var root = RepoRoot();
+        var skill = File.ReadAllText(Path.Combine(root, "claude-plugin", "skills", "index", "SKILL.md"));
+
+        Assert.Contains("https://github.com/Karzone/TestAtlas.git", skill);
+        Assert.Contains("sparse-checkout set indexers/typescript", skill);
+        Assert.True(Directory.Exists(Path.Combine(root, "indexers", "typescript")));
+
+        const string entry = "indexers/typescript/bin/testatlas-ts.js";
+        Assert.Contains(entry, skill);
+        Assert.True(File.Exists(Path.Combine(root, entry)), $"{entry} is what the skill runs; it must be committed");
+
+        // The Node.js floor the skill states is the one the indexer's package.json enforces.
+        using var package = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "indexers", "typescript", "package.json")));
+        Assert.Equal("^22.16.0 || >=24.0.0", package.RootElement.GetProperty("engines").GetProperty("node").GetString());
+        Assert.Contains("Node.js 22.16 or later in the 22 line, or 24 or later", skill);
+    }
+
+    [Fact]
+    public void The_skills_and_the_manifest_cover_both_languages()
+    {
+        var root = RepoRoot();
+        foreach (var name in new[] { "index", "report", "testatlas" })
+        {
+            var text = File.ReadAllText(Path.Combine(root, "claude-plugin", "skills", name, "SKILL.md"));
+            var description = text.Split('\n').First(l => l.StartsWith("description:", StringComparison.Ordinal));
+            Assert.Contains("TypeScript", description); // the description is what makes a skill trigger
+            Assert.Contains(".NET", description);
+        }
+        Assert.Contains("TypeScript", File.ReadAllText(Path.Combine(root, "claude-plugin", ".claude-plugin", "plugin.json")));
+    }
+
+    [Fact]
     public void Every_skill_is_named_after_its_folder_and_offers_the_same_two_installs()
     {
         // A skill whose `name:` differs from its folder is not the slash command the README promises, and a
