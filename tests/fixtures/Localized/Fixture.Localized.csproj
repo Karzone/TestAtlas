@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A Reqnroll project whose feature files are German without a `# language:` header: the language is
+       configured once, in reqnroll.json, as real localized suites do. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>Fixture.Localized</RootNamespace>
+    <AssemblyName>Fixture.Localized</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="Features\**\*.feature" />
+    <None Include="reqnroll.json" />
+  </ItemGroup>
+
+</Project>

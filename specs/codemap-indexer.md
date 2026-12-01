@@ -64,7 +64,7 @@ Consumers of the map file include (out of scope for this spec, but the map must 
 | Solution format | `.sln` (given explicitly, or discovered if exactly one exists in cwd); `.csproj` accepted for single-project use |
 | Language | C# (Roslyn) |
 | BDD frameworks | Reqnroll **and** SpecFlow (attributes from both namespaces) |
-| Gherkin | `.feature` files via the Gherkin parser (dialects supported by the parser) |
+| Gherkin | `.feature` files via the Gherkin parser, in every dialect it supports: a file's `# language:` header first, else the project's configured feature language (`reqnroll.json` / `specflow.json` → `language.feature`, or SpecFlow 2's `App.config`; a culture such as `de-DE` resolves to the `de` dialect), else English, else the dialect whose Feature keyword the file opens with (never for an English keyword). A configured language Gherkin does not know is a `feature_language_unknown` warning |
 | Test frameworks | NUnit, xUnit, MSTest (detection only — used to classify test classes/methods) |
 | UI automation | Playwright for .NET, Selenium WebDriver (heuristic page-object detection) |
 | API automation | RestSharp, raw HttpClient (heuristic client detection) |

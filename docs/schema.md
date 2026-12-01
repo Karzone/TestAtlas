@@ -254,7 +254,7 @@ Warnings and errors from the run, so CI need not parse the console.
 |---|---|---|---|
 | `id` | integer | no | Primary key. |
 | `severity` | text | no | `warning` · `error`. |
-| `code` | text | no | A stable code, e.g. `feature_parse_error`, `project_load_failed`, `source_parse_error`, `step_expression_invalid`, `step_expression_unsupported`. |
+| `code` | text | no | A stable code, e.g. `feature_parse_error`, `project_load_failed`, `feature_language_unknown`, `source_parse_error`, `step_expression_invalid`, `step_expression_unsupported`. |
 | `message` | text | no | Human-readable detail. |
 | `location` | text | yes | A path or path:line, when there is one. |
 

@@ -157,6 +157,19 @@ public sealed class SolutionIndexer
                 await ExtractDocumentAsync(document, relDoc, holder, ct);
             }
 
+            // The project's configured feature language (reqnroll.json / specflow.json / App.config), for feature
+            // files without a `# language:` header. The config is an input: it changes what the map contains.
+            var featureLanguage = FeatureLanguageConfig.Read(projectDir);
+            if (featureLanguage is { } fl)
+            {
+                var configPath = Path.Combine(projectDir, fl.Source);
+                hasher.Add(ToRelative(rootDir, configPath), SafeRead(configPath));
+                if (GherkinFeatureParser.ResolveDialect(fl.Language) is null)
+                    diagnostics.Add(new DiagnosticEntity(DiagnosticSeverity.Warning, "feature_language_unknown",
+                        $"{fl.Source} sets the feature language '{fl.Language}', which is not a Gherkin dialect; its features are read as English.",
+                        ToRelative(rootDir, configPath)));
+            }
+
             // Discover + parse .feature files under the project (spec §4/§5.1). Optional layer:
             // a parse failure is a warning, never fatal (G4).
             foreach (var featurePath in EnumerateFeatureFiles(projectDir))
@@ -166,7 +179,7 @@ public sealed class SolutionIndexer
                 var relFeat = ToRelative(rootDir, featurePath);
                 hasher.Add(relFeat, content);
 
-                var parsed = GherkinFeatureParser.Parse(content);
+                var parsed = GherkinFeatureParser.Parse(content, featureLanguage?.Language);
                 if (parsed is null)
                 {
                     diagnostics.Add(new DiagnosticEntity(DiagnosticSeverity.Warning, "feature_parse_error",

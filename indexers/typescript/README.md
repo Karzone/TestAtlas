@@ -66,7 +66,7 @@ and `package.json` files the indexer reads. The Claude Code plugin's session-sta
 | Types a method or step mentions, constructs or reaches through `this.x` | `uses_type` edges to page objects and API clients — including through **playwright-bdd fixtures** (`base.extend<{ cartPage: CartPage }>`, `use(new CartPage(page))`) and the **cucumber World** (`setWorldConstructor(ShopWorld)`, `this.cart`) |
 | `request.get('/api/x')`, `this.request.post(…)` on an `APIRequestContext`, `axios.get` / `axios({ url, method })`, `fetch(url, { method })`, supertest `request(app).get`, other verb-named calls with a strict route | **endpoints** and `calls_endpoint` edges. Routes may be literals, templates (`` `/orders/${id}` `` → `/orders/{id}`), module or class string constants, or `+` concatenations. XPath-shaped strings are rejected, by the C# rules. |
 | `defineParameterType({ name, regexp })` | custom parameter types, used when binding |
-| `.feature` files | features, scenarios and steps, parsed exactly as the C# indexer does. A file in a dialect set by the runner's config rather than a `# language:` header (playwright-bdd `language: 'ru'`) is read in the dialect its `Feature` keyword belongs to. |
+| `.feature` files | features, scenarios and steps, parsed as the C# indexer does. A file in a dialect set by the runner's config rather than a `# language:` header (playwright-bdd `language: 'ru'`) is read in the dialect its `Feature` keyword belongs to — the same fallback the C# indexer uses after reading `reqnroll.json`. |
 
 Steps bind keyword-agnostically and repository-wide, using the official `@cucumber/cucumber-expressions` —
 the matcher cucumber-js and playwright-bdd run. Two runtime facts differ from Reqnroll, and the map records
