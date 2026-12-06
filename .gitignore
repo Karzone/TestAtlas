@@ -22,6 +22,7 @@ TestResults/
 # ...except the committed sample outputs used in the README.
 !docs/sample-report.html
 !docs/sample-map.html
+!docs/test-report-*.html
 
 # Reqnroll / SpecFlow generated code-behind (produced on build)
 *.feature.cs

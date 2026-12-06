@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TestAtlas PR #15 Test Report</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column; a verdict band, then evidence sections from fast unit tests out to real repositories. */
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --ink: #1a1d21; --dim: #5b6470; --faint: #8b94a1; --line: #e4e7ec;
+  --accent: #3b5bdb; --accent-soft: #e8edff; --pass: #2f9e44; --pass-soft: #e6f6ea; --warn: #b86e06; --warn-soft: #fdf1e0;
+  --fail: #d02f2f; --fail-soft: #fdeaea; --code-bg: #f0f2f6;
+  --display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1216; --card: #171b21; --ink: #e6e9ee; --dim: #9aa4b2; --faint: #6b7484; --line: #252b33;
+  --accent: #748ffc; --accent-soft: #1c2440; --pass: #51cf66; --pass-soft: #14291a; --warn: #ffa94d; --warn-soft: #2d2213;
+  --fail: #ff6b6b; --fail-soft: #331a1a; --code-bg: #11151a; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0f1216; --card: #171b21; --ink: #e6e9ee; --dim: #9aa4b2; --faint: #6b7484; --line: #252b33;
+  --accent: #748ffc; --accent-soft: #1c2440; --pass: #51cf66; --pass-soft: #14291a; --warn: #ffa94d; --warn-soft: #2d2213;
+  --fail: #ff6b6b; --fail-soft: #331a1a; --code-bg: #11151a; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--body); }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 28px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(1.8rem, 4vw, 2.4rem); line-height: 1.15; }
+h2 { font-size: 1.35rem; }
+h3 { font-size: 1.02rem; }
+p { margin: 0; max-width: 68ch; }
+a { color: var(--accent); }
+code, .mono { font-family: var(--mono); font-size: 0.86em; }
+.eyebrow { font: 600 0.74rem/1 var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.dim { color: var(--dim); }
+.num { font-variant-numeric: tabular-nums; }
+
+header { display: grid; gap: 12px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--dim); font-size: 0.88rem; }
+.meta span { white-space: nowrap; }
+
+.verdict { display: grid; gap: 14px; padding: 20px 22px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
+.verdict-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font: 600 0.8rem/1.4 var(--body); white-space: nowrap; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pill.pass { color: var(--pass); background: var(--pass-soft); }
+.pill.warn { color: var(--warn); background: var(--warn-soft); }
+.pill.fail { color: var(--fail); background: var(--fail-soft); }
+.pill.info { color: var(--accent); background: var(--accent-soft); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.tile { padding: 12px 14px; border-radius: 8px; background: var(--bg); display: grid; gap: 2px; }
+.tile b { font: 600 1.55rem/1.2 var(--display); font-variant-numeric: tabular-nums; }
+.tile span { color: var(--dim); font-size: 0.85rem; }
+
+section { display: grid; gap: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; display: grid; gap: 12px; min-width: 0; }
+.layers { display: grid; gap: 0; counter-reset: layer; }
+.layer { display: grid; grid-template-columns: 2.2rem 1fr auto; gap: 4px 12px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--line); }
+.layer:first-child { border-top: 0; padding-top: 0; }
+.layer::before { counter-increment: layer; content: counter(layer); font: 600 0.9rem/1 var(--display); color: var(--accent); }
+.layer p { grid-column: 2 / 4; color: var(--dim); font-size: 0.9rem; }
+.layer .pill { justify-self: end; }
+
+.table-wrap { overflow-x: auto; min-width: 0; }
+table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+th { text-align: left; font: 600 0.72rem/1.2 var(--body); letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td .mono { word-break: break-word; }
+
+ul.tests { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.88rem; }
+ul.tests li { display: grid; grid-template-columns: 1.1rem 1fr; gap: 6px; }
+ul.tests li::before { content: "✓"; color: var(--pass); font-weight: 600; }
+.groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.groups > div { min-width: 0; display: grid; gap: 8px; align-content: start; }
+
+.finding { display: grid; grid-template-columns: 4px 1fr; gap: 0 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.finding:first-child { border-top: 0; padding-top: 0; }
+.finding .stripe { border-radius: 2px; background: var(--warn); }
+.finding.bug .stripe { background: var(--fail); }
+.finding > div { display: grid; gap: 4px; min-width: 0; }
+.finding .how { font-size: 0.85rem; color: var(--dim); }
+
+.steps { display: grid; gap: 16px; counter-reset: step; }
+.step { display: grid; gap: 8px; min-width: 0; }
+.step h3::before { counter-increment: step; content: counter(step) ". "; color: var(--accent); }
+.cmd { position: relative; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; min-width: 0; }
+.cmd pre { margin: 0; padding: 12px 74px 12px 14px; overflow-x: auto; font: 0.84rem/1.55 var(--mono); }
+.cmd button { position: absolute; top: 8px; right: 8px; font: 500 0.75rem/1 var(--body); padding: 6px 9px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+.cmd button:hover { border-color: var(--accent); color: var(--accent); }
+.cmd button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.note { font-size: 0.86rem; color: var(--dim); }
+footer { color: var(--faint); font-size: 0.82rem; }
+@media (max-width: 560px) {
+  .layer { grid-template-columns: 1.6rem 1fr; }
+  .layer .pill { grid-column: 2; justify-self: start; }
+  .layer p { grid-column: 2; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <span class="eyebrow">Test report · Karzone/TestAtlas</span>
+  <h1>PR #15: TypeScript indexer, schema contract and faster binding</h1>
+  <div class="meta">
+    <span>Pull request <a href="https://github.com/Karzone/TestAtlas/pull/15">Karzone/TestAtlas#15</a></span>
+    <span>Branch <code>claude/epic-hypatia-94h83q</code></span>
+    <span>Merged as <code>d51d6c2</code> and <code>0d85032</code></span>
+    <span>30 Nov – 1 Dec 2026</span>
+  </div>
+</header>
+
+<div class="verdict" id="verdict">
+  <div class="verdict-head">
+    <h2>Verdict</h2>
+    <span class="pill pass">All suites pass on a fresh clone</span>
+    <span class="pill pass" id="ci-pill">CI green on f3b508b</span>
+    <span class="pill fail">NuGet 0.1.16: push timed out twice</span>
+    <span class="pill warn">npm: not yet published</span>
+  </div>
+  <p>Every test ran from a fresh clone of commit <code>f3b508b</code>, the way CI checks out, and GitHub Actions passed all three jobs on that commit and on every commit pushed today. Today added five changes, listed under <a href="#today">Updated 1 December</a>. Karzone/TestAtlas#15 and #16 are merged and <code>main</code> is green. <a href="#release">Release 0.1.16</a> is merged (<code>f8e0227</code>) and its GitHub release is published, but the NuGet upload timed out twice, so NuGet and the MCP Registry still serve 0.1.15. The npm package is ready but not published, because publishing needs an npm login this session does not have.</p>
+  <div class="tiles">
+    <div class="tile"><b>394 / 394</b><span>.NET tests passed</span></div>
+    <div class="tile"><b>36 / 36</b><span>TypeScript tests passed</span></div>
+    <div class="tile"><b>9 maps</b><span>through the schema contract</span></div>
+    <div class="tile"><b>39 s → 10 s</b><span>reference-scale index time</span></div>
+  </div>
+</div>
+
+<section id="today">
+  <h2>Updated 1 December</h2>
+  <p>Five changes since the first version of this report. For the first two, the new tests were also run against the code from before the change, to confirm they fail there. The others were verified by running them the way a user would.</p>
+  <div class="card">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Change</th><th>How it was verified</th><th>Commit</th></tr></thead>
+        <tbody>
+          <tr><td><b>Freshness check for TypeScript maps.</b> <code>check-map-age.py</code> reads the map's language. For a TypeScript map it checks the files that indexer reads, never walks into <code>node_modules</code>, dot-directories or build output, and prints the rebuild command. The plugin's session-start note reports on a TypeScript map and stays silent in other JavaScript projects.</td>
+            <td>15 <code>MapFreshnessTests</code> run the real checker and hook as processes, on both map languages. 10 of them fail against the previous checker and hook. Output for .NET maps is byte-identical to before.</td><td><code>5af87e6</code></td></tr>
+          <tr><td><b>Configured feature languages in the C# indexer.</b> Feature files whose language comes from <code>reqnroll.json</code>, <code>specflow.json</code> or <code>App.config</code> rather than a <code># language:</code> line used to fail to parse.</td>
+            <td>27 <code>FeatureLanguageTests</code>, 5 of which fail under the old English-only parse, plus a localized fixture solution. Before the change: 1 feature, 2 steps, 1 parse error. After: 2 features, 8 of 8 steps bound, no warnings.</td><td><code>e1e3473</code></td></tr>
+          <tr><td><b>Claude plugin 0.1.4 for TypeScript.</b> <code>/testatlas:index</code> picks the indexer for the project and, on the person's go-ahead, installs <code>testatlas-ts</code> into <code>~/.testatlas</code>. <code>/testatlas:report</code> and the skill descriptions cover both languages.</td>
+            <td>The skill's own commands run in an empty home folder against this branch: sparse clone (27 MB), <code>npm ci</code>, index, report. Two new <code>ClaudePluginTests</code> pin the paths, repository URL and Node.js minimum the skill states.</td><td><code>0fbe640</code></td></tr>
+          <tr><td><b>Claude plugin 0.1.5: npm first.</b> <code>/testatlas:index</code> installs <code>testatlas-ts</code> from npm when npm has it, and falls back to the repository clone otherwise. Merged as Karzone/TestAtlas#16.</td>
+            <td>Today npm has no such package, and the skill's lookup returns nothing, so it takes the fallback. The global-install and <code>npx</code> forms run from the packed package and rebuild the known map. The case where npm has the package can only be tested after the first publish.</td><td><code>42db06b</code></td></tr>
+          <tr><td><b>npm package and publish workflow.</b> <code>testatlas-ts</code> 0.1.0 is ready for npm, and <code>publish-npm.yml</code> publishes it with provenance through Trusted Publishing.</td>
+            <td>Packed (13 files, 31 kB), installed globally from the tarball into a sandbox, run from the PATH on TsShop, and the map passed the contract. A dry-run publish and the workflow's version check ran locally. The workflow itself can only run after merge.</td><td><code>9b4c497</code>, <code>f3b508b</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="release">
+  <h2>Release 0.1.16</h2>
+  <p>The NuGet release that ships the C# changes to <code>testatlas</code> and <code>testatlas-mcp</code> users. Publishing to NuGet cannot be undone (a version can only be unlisted), so the packages were built and checked here before anything goes out.</p>
+  <div class="card">
+    <h3>What is in it</h3>
+    <ul class="tests">
+      <li><code>testatlas validate &lt;db&gt; --contract</code>: checks any map against the documented schema</li>
+      <li>Indexed step binding: about 4× faster on large suites, identical maps</li>
+      <li><code>{string}</code> accepts escaped quotes, as official Cucumber Expressions do</li>
+      <li>Feature files take their language from <code>reqnroll.json</code>, <code>specflow.json</code> or <code>App.config</code></li>
+      <li><code>index --verbose</code> prints phase timings</li>
+      <li>The MCP server honours a map's regex semantics and serves TypeScript maps</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>Checked before release</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Check</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td>Pack both tools at 0.1.16</td><td><span class="pill pass">passed</span> <code>TestAtlas.Cli.0.1.16.nupkg</code>, <code>TestAtlas.Mcp.0.1.16.nupkg</code></td></tr>
+          <tr><td>Install both as tools from those packages, as a user would</td><td><span class="pill pass">passed</span> version 0.1.16 installed</td></tr>
+          <tr><td>Index the localized solution with the installed CLI</td><td><span class="pill pass">passed</span> the map passes <code>validate --contract</code>, which the installed CLI offers</td></tr>
+          <tr><td>Start the installed MCP server</td><td><span class="pill pass">passed</span> its handshake reports <code>testatlas 0.1.16</code>, with the language-neutral description</td></tr>
+          <tr><td>MCP Registry manifest inside the package</td><td><span class="pill pass">passed</span> stamped 0.1.16</td></tr>
+          <tr><td>CI on the release PR, <a href="https://github.com/Karzone/TestAtlas/pull/17">Karzone/TestAtlas#17</a></td><td><span class="pill pass">passed</span> all three jobs on <code>8ee84cb</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Status</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Step</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>1. Merge the version bump (#17)</td><td><span class="pill pass">done</span> merged as <code>f8e0227</code>; <code>main</code> is at 0.1.16 and identical to the tested head</td></tr>
+          <tr><td>2. Create the GitHub release <code>v0.1.16</code></td><td><span class="pill pass">done</span> <a href="https://github.com/Karzone/TestAtlas/releases/tag/v0.1.16">published</a> 1 Dec 09:17 UTC, on <code>f8e0227</code>. You created it, because GitHub refuses release creation from this session type</td></tr>
+          <tr><td>3. NuGet: <code>TestAtlas.Cli</code> and <code>TestAtlas.Mcp</code></td><td><span class="pill fail">failed twice</span> <a href="https://github.com/Karzone/TestAtlas/actions/runs/46614957848">Publish v0.1.16</a>: in both attempts (09:17 and 09:24 UTC) the packages built and the trusted NuGet login passed, then the upload of <code>TestAtlas.Cli.0.1.16.nupkg</code> (26 MB, the same size as 0.1.15, which pushed in 3 s) got no answer from nuget.org within <code>dotnet nuget push</code>'s 300-second limit. nuget.org accepted nothing and still lists 0.1.15. Its API answers small requests in under half a second, so the stall is in large uploads. Retrying is stopped pending your decision</td></tr>
+          <tr><td>4. MCP Registry listing</td><td><span class="pill warn">skipped</span> it runs only after NuGet serves 0.1.16; still lists 0.1.15</td></tr>
+          <tr><td>npm (<code>Publish npm</code> workflow)</td><td><span class="pill pass">skipped, as designed</span> it runs only for <code>testatlas-ts-v…</code> tags</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>What was tested</h2>
+  <p>The testing runs in six layers, from fast unit tests out to code nobody on the project wrote and the tools a user installs. Each layer catches failures the one before it cannot.</p>
+  <div class="card layers">
+    <div class="layer"><h3>Unit and component tests</h3><span class="pill pass">430 passed</span>
+      <p>The .NET suite (394) and the TypeScript indexer's suite (36), plus <code>tsc --checkJs</code> type checking of the indexer.</p></div>
+    <div class="layer"><h3>Schema contract on every map</h3><span class="pill pass">9 maps pass</span>
+      <p><code>testatlas validate --contract</code> on maps from both indexers: five C# solutions (one of them localized), the TypeScript sample, and two outside repositories.</p></div>
+    <div class="layer"><h3>Cross-language consumers</h3><span class="pill pass">all answer correctly</span>
+      <p>The .NET tools read a map written by the TypeScript indexer: impact analysis, the HTML report, the project map, search and the MCP server over stdio.</p></div>
+    <div class="layer"><h3>Real repositories never seen before</h3><span class="pill pass">spec A2 met</span>
+      <p>Two public TypeScript BDD repositories, indexed untouched with zero configuration.</p></div>
+    <div class="layer"><h3>Performance and equivalence</h3><span class="pill pass">identical map, 4× faster</span>
+      <p>A generated solution at the spec's reference scale, indexed with and without the new binding index, and the two maps compared row for row.</p></div>
+    <div class="layer"><h3>The tools around the map, as a user runs them</h3><span class="pill pass">all work</span>
+      <p>The freshness checker and the plugin's session-start note on real maps, the plugin's TypeScript install-and-index commands in an empty home folder, and the npm package installed from its tarball.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>Test suites</h2>
+  <div class="card">
+    <h3>.NET suite: 394 tests, 0 failed, 39 s</h3>
+    <p class="note">Run with <code>TESTATLAS_REQUIRE_TS_INDEXER=1</code> and <code>CI=true</code>, so the cross-language and freshness tests could not pass by skipping. Classes new or changed in this PR are marked.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Test class</th><th class="n">Tests</th><th>What it proves</th></tr></thead>
+        <tbody>
+          <tr><td><code>EndpointScanTests</code></td><td class="n">49</td><td>HTTP endpoint extraction from C# call shapes</td></tr>
+          <tr><td><code>MapContractTests</code> <span class="pill info">new</span></td><td class="n">48</td><td>C#-built maps pass the contract with zero findings; the contract matches the writer's DDL and <code>docs/schema.md</code>; 40 deliberate corruptions (33 errors, 7 warnings) each raise their exact finding code</td></tr>
+          <tr><td><code>ClassifierTests</code></td><td class="n">37</td><td>Class and method classification rules</td></tr>
+          <tr><td><code>StepMatcherTests</code> <span class="pill info">changed</span></td><td class="n">36</td><td>Binding semantics as a table, now with escaped quotes in <code>{string}</code> and per-map regex anchoring</td></tr>
+          <tr><td><code>FeatureLanguageTests</code> <span class="pill info">new</span></td><td class="n">27</td><td>Feature files in other languages: the configured language from <code>reqnroll.json</code>, <code>specflow.json</code> or <code>App.config</code>; culture-to-dialect mapping; header-first order; broken files still errors; a localized solution indexed end to end</td></tr>
+          <tr><td><code>StepBindingIndexTests</code> <span class="pill info">new</span></td><td class="n">29</td><td>The binding index returns exactly what the plain matcher returns: unit cases for every construct it must refuse, and a seeded differential test over about 21,000 random pattern and step pairs</td></tr>
+          <tr><td><code>IndexIntegrationTests</code></td><td class="n">26</td><td>End-to-end C# indexing of the fixture solution</td></tr>
+          <tr><td><code>McpServerTests</code></td><td class="n">26</td><td>MCP protocol handling and all 11 tools</td></tr>
+          <tr><td><code>HtmlReportBuilderTests</code></td><td class="n">25</td><td>The HTML report</td></tr>
+          <tr><td><code>CliTests</code></td><td class="n">24</td><td>CLI commands and exit codes</td></tr>
+          <tr><td><code>MapFreshnessTests</code> <span class="pill info">new</span></td><td class="n">15</td><td>The freshness checker and the plugin's session-start hook, run as real processes on .NET and TypeScript maps: fresh, stale, ignored directories, missing tools, silence in non-TestAtlas projects</td></tr>
+          <tr><td><code>ProjectMapBuilderTests</code></td><td class="n">11</td><td>The project dependency map</td></tr>
+          <tr><td><code>ImpactAnalyzerTests</code>, <code>WorkspaceDiagnosticClassifierTests</code></td><td class="n">14</td><td>Blast radius; workspace load diagnostics</td></tr>
+          <tr><td><code>GlobTests</code>, <code>MsBuildGuardTests</code>, <code>SqliteMapWriterTests</code></td><td class="n">14</td><td>Project filters, MSBuild registration, atomic map writes</td></tr>
+          <tr><td><code>TypeScriptIndexerTests</code> <span class="pill info">new</span></td><td class="n">4</td><td>Runs the real TypeScript indexer on <code>samples/TsShop</code>; its map passes the contract with zero findings, and impact, report, project map and MCP answer correctly from it</td></tr>
+          <tr><td><code>ClaudePluginTests</code> <span class="pill info">changed</span></td><td class="n">5</td><td>The plugin's checker copy is byte-identical; manifest and skills agree; the index skill's repository URL, paths and Node.js minimum exist and match the indexer; every skill description names both languages</td></tr>
+          <tr><td><code>DeterminismTests</code>, <code>PartialLoadTests</code></td><td class="n">4</td><td>Repeat runs give identical maps; a broken project still yields a map</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>TypeScript indexer suite: 36 tests, 0 failed, 8 s</h3>
+    <div class="groups">
+      <div>
+        <span class="eyebrow">Scanner, 19</span>
+        <ul class="tests">
+          <li>Step calls: cucumber expressions, regex literals, <code>new RegExp</code>, flags</li>
+          <li>Only expression + function calls count as steps</li>
+          <li>playwright-bdd fixtures resolve to page-object types</li>
+          <li>cucumber World members resolve through <code>this.member</code></li>
+          <li>Decorator steps (playwright-bdd, cucumber-tsflow)</li>
+          <li>Renamed imports and destructured <code>createBdd</code></li>
+          <li>BDD expressions flagged, not misread</li>
+          <li>Cucumber and test-runner hooks</li>
+          <li>Plain tests titled with their <code>describe</code> chain</li>
+          <li><code>defineParameterType</code> custom types</li>
+          <li>Page-object and API-client class signals</li>
+          <li>Static utility classes</li>
+          <li><code>holds</code> from members, constructor, return types</li>
+          <li>Endpoints: receivers, <code>fetch</code>, axios, route forms</li>
+          <li>Selectors and navigation are not endpoints</li>
+          <li><code>isRouteLike</code> matches the C# rules</li>
+          <li>Signatures, visibility, <code>this:</code> dropped</li>
+          <li>CommonJS step files</li>
+          <li>Syntax errors counted; the rest still scanned</li>
+        </ul>
+      </div>
+      <div>
+        <span class="eyebrow">Binding, Gherkin, classifier, 10</span>
+        <ul class="tests">
+          <li>Exact, ambiguous and unbound results</li>
+          <li>Optional text, alternation, typed parameters</li>
+          <li>Regex unanchored as in cucumber-js; flags honoured</li>
+          <li>Declared vs undeclared custom parameter types</li>
+          <li>Uncompilable expressions reported, bind nothing</li>
+          <li>Rules, Background, outlines, tags</li>
+          <li>Unparseable files yield nothing</li>
+          <li>Dialect from the <code>Feature</code> keyword (Russian)</li>
+          <li>Classifier rule order matches C#</li>
+          <li>Project kind summary</li>
+        </ul>
+        <span class="eyebrow">End to end, 7</span>
+        <ul class="tests">
+          <li>TsShop matches the hand-written expected map exactly</li>
+          <li>Determinism: repeat run and relocated run</li>
+          <li>Input hash follows content</li>
+          <li><code>--include</code> / <code>--exclude</code></li>
+          <li>Robustness: bad files are warnings; dependencies and generated specs skipped</li>
+          <li>Exit codes 0 / 2 / 3</li>
+          <li>Atomic map replacement</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>End-to-end checks</h2>
+  <div class="card">
+    <p class="note">Each row is one command run against the Release build. Exit 1 is expected where marked: <code>BrokenSolution</code> has a project that cannot load (spec A5), and <code>playwright-bdd</code> passes the contract with one known warning.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Input</th><th>Indexer</th><th>Result</th><th>Contract</th><th class="n">Index time</th></tr></thead>
+        <tbody>
+          <tr><td>SampleShop (8 projects)</td><td>C#</td><td>14 step defs · 16/16 steps bound</td><td><span class="pill pass">no findings</span></td><td class="n">3.0 s</td></tr>
+          <tr><td>ReqnrollLoginDemo</td><td>C#</td><td>5 step defs · 6 bound, 1 unbound</td><td><span class="pill pass">no findings</span></td><td class="n">2.2 s</td></tr>
+          <tr><td>FixtureSolution</td><td>C#</td><td>8 step defs · 8 bound, 1 unbound</td><td><span class="pill pass">no findings</span></td><td class="n">2.3 s</td></tr>
+          <tr><td>BrokenSolution</td><td>C#</td><td>exit 1 as designed · map still written</td><td><span class="pill pass">no findings</span></td><td class="n">1.9 s</td></tr>
+          <tr><td>LocalizedSolution <span class="pill info">new</span></td><td>C#</td><td>German via <code>reqnroll.json</code>, French by header · 2 features · 8/8 bound</td><td><span class="pill pass">no findings</span></td><td class="n">2.4 s</td></tr>
+          <tr><td>samples/TsShop (5 packages)</td><td>TypeScript</td><td>20 step defs · 23 bound, 3 unbound · 9 endpoints</td><td><span class="pill pass">no findings</span></td><td class="n">0.5 s</td></tr>
+          <tr><td>Tallyb/cucumber-playwright <span class="mono dim">e2b38e1</span></td><td>TypeScript</td><td>9 step defs · 9/9 bound</td><td><span class="pill pass">no findings</span></td><td class="n">0.5 s</td></tr>
+          <tr><td>vitalets/playwright-bdd <span class="mono dim">45e2163</span></td><td>TypeScript</td><td>108 projects · 604 step defs · 709 of 805 bound</td><td><span class="pill warn">1 warning</span></td><td class="n">1.3 s</td></tr>
+          <tr><td>Generated reference solution</td><td>C#</td><td>12 projects · 10,000 scenarios · 60,000 steps</td><td><span class="dim">not run</span></td><td class="n">9.7 s</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>The tools around the map <span class="pill info">new</span></h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Check</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td>Freshness checker on a just-built TypeScript map</td><td><span class="pill pass">FRESH</span>, exit 0</td></tr>
+          <tr><td>… after a change inside <code>node_modules</code> only</td><td><span class="pill pass">FRESH</span>: dependencies are not source</td></tr>
+          <tr><td>… after editing <code>CartPage.ts</code></td><td><span class="pill pass">STALE</span>, exit 1, the file listed, the <code>testatlas-ts</code> rebuild command printed</td></tr>
+          <tr><td>Plugin session-start note on that stale map</td><td>"STALE … Run /testatlas:index", with the changed file</td></tr>
+          <tr><td>Plugin <code>/testatlas:index</code> commands, in an empty home folder</td><td>Sparse clone and <code>npm ci</code> (27 MB in <code>~/.testatlas</code>), then index: 19 classes, 26 steps, 23 bound. <code>/testatlas:report</code>: 88% bound</td></tr>
+          <tr><td>npm package installed globally from its tarball</td><td><code>testatlas-ts 0.1.0</code> on the PATH; the TsShop map matches and passes the contract; 13 files in the package</td></tr>
+          <tr><td>npm registry</td><td><span class="pill warn">not published</span> <code>testatlas-ts</code> is still free (404)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>The .NET tools reading the TypeScript map</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Check</th><th>Answer</th></tr></thead>
+        <tbody>
+          <tr><td><code>impact --class CartPage</code></td><td>5 scenarios across 2 features. cucumber-js steps reach it through the World (<code>this.cart</code>) and playwright-bdd steps through the <code>cartPage</code> fixture.</td></tr>
+          <tr><td><code>impact --endpoint /api/orders</code></td><td>"Checkout an order", via the step "an order is created" → <code>OrdersClient</code></td></tr>
+          <tr><td><code>report</code> and <code>map</code></td><td>Both render with no JavaScript errors: 88% binding coverage, the ambiguous and unbound steps named, 5 projects in layers</td></tr>
+          <tr><td>MCP <code>tools/list</code></td><td>11 tools</td></tr>
+          <tr><td>MCP <code>resolve_step</code> "my cart has 5 items"</td><td>exact: <code>my cart has {int} item(s)</code>, argument <code>5</code>, <span class="mono">cart.steps.ts:10</span></td></tr>
+          <tr><td>MCP <code>resolve_step</code> "the cart total is 20"</td><td>ambiguous: the cucumber expression and an older regex copy</td></tr>
+          <tr><td>MCP <code>impact</code> class HeaderComponent</td><td>"Open the cart from the header"</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Evaluation against known answers</h2>
+  <div class="card">
+    <h3>Hand-labelled sample: samples/TsShop</h3>
+    <p>The expected map was written down from reading the code before the indexer ran on it. The end-to-end test requires exact equality on each dimension below, which means 100% precision and recall on all of them.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Dimension</th><th class="n">Labelled</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td>Project kinds</td><td class="n">5</td><td><span class="pill pass">exact</span></td></tr>
+          <tr><td>Class kinds (page objects, API clients, step / hook / test classes)</td><td class="n">19</td><td><span class="pill pass">exact</span></td></tr>
+          <tr><td>Step bindings, including 1 ambiguous and 3 unbound</td><td class="n">26</td><td><span class="pill pass">exact</span></td></tr>
+          <tr><td><code>uses_type</code> edges, through World and fixtures</td><td class="n">20</td><td><span class="pill pass">exact</span></td></tr>
+          <tr><td><code>holds</code>, <code>inherits</code>, <code>references</code> edges</td><td class="n">13</td><td><span class="pill pass">exact</span></td></tr>
+          <tr><td>Endpoint call sites</td><td class="n">10</td><td><span class="pill pass">exact</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Repositories never seen during development (spec A2)</h3>
+    <p>playwright-bdd is the framework's own repository: 212 features in 108 test projects that exercise every feature, including deliberate failures. All 96 unbound steps are explained:</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Unbound steps</th><th class="n">Count</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td>Outline steps with <code>&lt;placeholders&gt;</code></td><td class="n">30</td><td>Outlines are bound on their placeholder text, in both indexers today</td></tr>
+          <tr><td>Projects using BDD expressions</td><td class="n">46</td><td>playwright-bdd v10's pre-release <code>:name{type}</code> syntax, reported as unsupported</td></tr>
+          <tr><td>Deliberately undefined steps</td><td class="n">20</td><td>The repository's own tests of missing-step snippets, skipped scenarios and locks</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">The contract warning is 2 of 805 steps that the .NET matcher binds only by accident, through BDD-expression syntax. The map correctly leaves them unbound.</p>
+  </div>
+
+  <div class="card">
+    <h3>Performance: reference-scale solution</h3>
+    <p class="note">12 projects, 800 classes, 4,000 step definitions, 1,000 features, 10,000 scenarios, 60,000 steps. Phase times from <code>index --verbose</code>.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Phase</th><th class="n">Before</th><th class="n">After</th></tr></thead>
+        <tbody>
+          <tr><td>Load (MSBuild workspace)</td><td class="n">2.9 s</td><td class="n">3.2 s</td></tr>
+          <tr><td>Extract (syntax and <code>.feature</code> parsing)</td><td class="n">4.9 s</td><td class="n">4.4 s</td></tr>
+          <tr><td><b>Bind steps</b></td><td class="n"><b>30.2 s</b></td><td class="n"><b>0.8 s</b></td></tr>
+          <tr><td>Edges, classification, write</td><td class="n">1.0 s</td><td class="n">1.1 s</td></tr>
+          <tr><td><b>Total</b></td><td class="n"><b>39 s</b></td><td class="n"><b>9.7 s</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Map content after the change is identical to before, all 64,520 edges included. Because binding was the cost, and binding must cover the whole solution after any change, incremental indexing was evaluated and deferred. The reasoning is in spec §10 and §13.</p>
+  </div>
+</section>
+
+<section id="found">
+  <h2>What testing found</h2>
+  <p>Each of these was caught by a test or a check, fixed, and then covered by a test so it cannot return.</p>
+  <div class="card">
+    <div class="finding bug"><span class="stripe"></span><div>
+      <h3>The indexer's command-line script was never committed</h3>
+      <p>The repository ignores <code>bin/</code> for .NET build output, which also hid <code>indexers/typescript/bin/testatlas-ts.js</code>. Every local run passed against the working tree; CI's fresh checkout failed.</p>
+      <span class="how">Found by CI. Fixed in <code>da33f1d</code>; afterwards both suites were run from a fresh clone.</span>
+    </div></div>
+    <div class="finding bug"><span class="stripe"></span><div>
+      <h3>Node 22.13 cannot write the map</h3>
+      <p>Its built-in SQLite has no FTS5, which the search tables need. FTS5 ships in Node 22.16+ and 24+, not in any 23.x. The minimum is now <code>^22.16.0 || &gt;=24.0.0</code>, and on an older Node the indexer stops before doing any work and says why.</p>
+      <span class="how">Found by the CI job on the oldest supported Node. Fixed in <code>cac7ea8</code>.</span>
+    </div></div>
+    <div class="finding bug"><span class="stripe"></span><div>
+      <h3>The binding index missed one step</h3>
+      <p>In <code>abcdefghij{foo|bar}</code>, the <code>{</code> is a literal brace, so the pattern is an alternation. The literal reader took the brace for a quantifier, skipped past the <code>|</code>, and filtered out a step that matches the second branch.</p>
+      <span class="how">Found when re-running the evaluation for this report: the contract warning went from 2 to 3 disagreements. Fixed in <code>61a650a</code>. The randomized test now generates literal braces; it fails on the old code and passes on the fix.</span>
+    </div></div>
+    <div class="finding bug"><span class="stripe"></span><div>
+      <h3>Escaped quotes did not match <code>{string}</code> (existing C# bug)</h3>
+      <p><code>"say \"hi\""</code> failed to match, although official Cucumber Expressions accept it in .NET and JavaScript. This affects Reqnroll users today.</p>
+      <span class="how">Found by indexing playwright-bdd. Fixed in <code>b0bebef</code>.</span>
+    </div></div>
+    <div class="finding"><span class="stripe"></span><div>
+      <h3>Stale TypeScript maps were never reported (closed 1 Dec)</h3>
+      <p>The freshness checker looked only at <code>.cs</code> and <code>.feature</code> files beside a <code>.sln</code>. A TypeScript map records its repository folder instead, so the checker never saw that repository's changes.</p>
+      <span class="how">A follow-up from this PR. Fixed in <code>5af87e6</code>; the new tests fail on the old checker and hook.</span>
+    </div></div>
+    <div class="finding"><span class="stripe"></span><div>
+      <h3>Feature files in a configured language were dropped (closed 1 Dec)</h3>
+      <p>A project that sets its language in <code>reqnroll.json</code> lost those features and their scenarios from the map, leaving only a parse warning.</p>
+      <span class="how">A follow-up from this PR. Fixed in <code>e1e3473</code>; the language tests fail under the old English-only parse.</span>
+    </div></div>
+    <div class="finding"><span class="stripe"></span><div>
+      <h3>Four gaps in the first TypeScript run</h3>
+      <p>Renamed imports (63 step definitions were missed). A feature whose language is set in the runner's config. cucumber-js matching regex steps anywhere in the text. BDD-expression steps misread as cucumber expressions.</p>
+      <span class="how">Found by indexing playwright-bdd. All fixed with tests. Disagreements with the .NET matcher fell from 6 to 2.</span>
+    </div></div>
+  </div>
+</section>
+
+<section>
+  <h2>CI on the pull request</h2>
+  <div class="card">
+    <div class="table-wrap">
+      <table id="ci-table">
+        <thead><tr><th>Commit</th><th>Build &amp; test (.NET 8)</th><th>TS indexer, oldest Node</th><th>TS indexer, Node 24</th></tr></thead>
+        <tbody>
+          <tr><td><code>d9672c7</code></td><td><span class="pill fail">failed</span></td><td><span class="pill fail">cancelled</span></td><td><span class="pill fail">failed</span></td></tr>
+          <tr><td><code>da33f1d</code></td><td><span class="pill pass">passed</span></td><td><span class="pill fail">failed (22.13.0)</span></td><td><span class="pill pass">passed</span></td></tr>
+          <tr><td><code>cac7ea8</code></td><td><span class="pill pass">passed</span></td><td><span class="pill pass">passed (22.16.0)</span></td><td><span class="pill pass">passed</span></td></tr>
+          <tr><td><code>5af87e6</code> freshness</td><td><span class="pill pass">passed</span></td><td><span class="pill pass">passed</span></td><td><span class="pill pass">passed</span></td></tr>
+          <tr><td><code>e1e3473</code> feature languages</td><td><span class="pill pass">passed</span></td><td><span class="pill pass">passed</span></td><td><span class="pill pass">passed</span></td></tr>
+          <tr><td><code>0fbe640</code> plugin 0.1.4</td><td><span class="pill pass">passed</span></td><td><span class="pill pass">passed</span></td><td><span class="pill pass">passed</span></td></tr>
+          <tr><td><code>9b4c497</code> npm package</td><td><span class="pill pass">passed</span></td><td><span class="pill pass">passed</span></td><td><span class="pill pass">passed</span></td></tr>
+          <tr><td><code>f3b508b</code> npm workflow</td><td><span class="pill pass">passed</span></td><td><span class="pill pass">passed (22.16.0)</span></td><td><span class="pill pass">passed</span></td></tr>
+          <tr><td><code>d51d6c2</code> <code>main</code>, #15 merged</td><td><span class="pill pass">passed</span></td><td><span class="pill pass">passed</span></td><td><span class="pill pass">passed</span></td></tr>
+          <tr><td><code>42db06b</code> #16, plugin 0.1.5</td><td><span class="pill pass">passed</span></td><td><span class="pill pass">passed</span></td><td><span class="pill pass">passed</span></td></tr>
+          <tr><td><code>0d85032</code> <code>main</code>, #16 merged</td><td><span class="pill pass">passed</span></td><td><span class="pill pass">passed</span></td><td><span class="pill pass">passed</span></td></tr>
+          <tr id="ci-latest"><td><code>8ee84cb</code> #17, release 0.1.16 (latest)</td><td><span class="pill pass">passed</span></td><td><span class="pill pass">passed (22.16.0)</span></td><td><span class="pill pass">passed</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">The two earlier commits failed for the two CI findings above. The .NET job sets <code>TESTATLAS_REQUIRE_TS_INDEXER=1</code>, so it fails rather than skips if the TypeScript indexer cannot run. Since <code>5af87e6</code> the .NET job also runs the freshness tests, which GitHub's <code>CI=true</code> makes mandatory. The new <code>Publish npm</code> workflow does not run on pull requests. <a href="https://github.com/Karzone/TestAtlas/actions/runs/46609615213">Open the latest green run on GitHub</a>.</p>
+  </div>
+</section>
+
+<section>
+  <h2>How to run these tests yourself</h2>
+  <p>You need the .NET 8 SDK, Node.js 22.16+ or 24+, git, and Python 3 for the last step.</p>
+  <div class="steps">
+    <div class="step">
+      <h3>Check out the branch</h3>
+      <div class="cmd"><pre>git clone --branch claude/epic-hypatia-94h83q https://github.com/Karzone/TestAtlas.git
+cd TestAtlas</pre><button type="button">Copy</button></div>
+    </div>
+    <div class="step">
+      <h3>Run the TypeScript indexer's checks</h3>
+      <div class="cmd"><pre>cd indexers/typescript
+npm ci
+npm run typecheck
+npm test
+cd ../..</pre><button type="button">Copy</button></div>
+      <p class="note">Expect <code># pass 36</code> and <code># fail 0</code>. <code>npm ci</code> must come before the .NET suite, which runs this indexer.</p>
+    </div>
+    <div class="step">
+      <h3>Run the .NET suite, with the cross-language tests required</h3>
+      <div class="cmd"><pre>dotnet build TestAtlas.sln -c Release
+TESTATLAS_REQUIRE_TS_INDEXER=1 dotnet test TestAtlas.sln -c Release --no-build</pre><button type="button">Copy</button></div>
+      <p class="note">Expect <code>Passed: 394</code>. Without the variable, the 4 cross-language tests pass silently when <code>node_modules</code> is missing; the 15 freshness tests need <code>python3</code> and <code>sh</code>, and skip without them unless <code>CI=true</code> is set. On Windows PowerShell, set the variable with <code>$env:TESTATLAS_REQUIRE_TS_INDEXER = "1"</code>.</p>
+    </div>
+    <div class="step">
+      <h3>Index the TypeScript sample and check it against the contract</h3>
+      <div class="cmd"><pre>node indexers/typescript/bin/testatlas-ts.js index samples/TsShop --output tsshop.db
+dotnet src/CodeMap.Cli/bin/Release/net8.0/TestAtlas.Cli.dll validate tsshop.db --contract</pre><button type="button">Copy</button></div>
+      <p class="note">Expect <code>contract passed (schema v5)</code> and exit code 0.</p>
+    </div>
+    <div class="step">
+      <h3>Use the .NET tools on that map</h3>
+      <div class="cmd"><pre>dotnet src/CodeMap.Cli/bin/Release/net8.0/TestAtlas.Cli.dll impact tsshop.db --class CartPage
+dotnet src/CodeMap.Cli/bin/Release/net8.0/TestAtlas.Cli.dll report tsshop.db --html tsshop.html
+dotnet src/CodeMap.Cli/bin/Release/net8.0/TestAtlas.Cli.dll map tsshop.db --html tsshop-map.html</pre><button type="button">Copy</button></div>
+      <p class="note">Expect 5 affected scenarios across 2 features. Open the two HTML files in a browser.</p>
+    </div>
+    <div class="step">
+      <h3>Check the C# indexer's maps against the contract</h3>
+      <div class="cmd"><pre>dotnet src/CodeMap.Cli/bin/Release/net8.0/TestAtlas.Cli.dll index samples/SampleShop/SampleShop.sln --output sampleshop.db
+dotnet src/CodeMap.Cli/bin/Release/net8.0/TestAtlas.Cli.dll validate sampleshop.db --contract</pre><button type="button">Copy</button></div>
+    </div>
+    <div class="step">
+      <h3>Index the localized solution</h3>
+      <div class="cmd"><pre>dotnet src/CodeMap.Cli/bin/Release/net8.0/TestAtlas.Cli.dll index tests/fixtures/LocalizedSolution.sln --output localized.db
+dotnet src/CodeMap.Cli/bin/Release/net8.0/TestAtlas.Cli.dll validate localized.db --contract</pre><button type="button">Copy</button></div>
+      <p class="note">Expect 2 features, 3 scenarios, 8 steps all bound, no diagnostics: German from <code>reqnroll.json</code>, French from its own header.</p>
+    </div>
+    <div class="step">
+      <h3>Watch a TypeScript map go stale</h3>
+      <div class="cmd"><pre>python3 scripts/check-map-age.py tsshop.db
+touch samples/TsShop/packages/pages/src/CartPage.ts
+python3 scripts/check-map-age.py tsshop.db</pre><button type="button">Copy</button></div>
+      <p class="note">Uses <code>tsshop.db</code> from the earlier step. Expect <code>FRESH</code> (exit 0), then <code>STALE</code> naming <code>CartPage.ts</code> (exit 1). <code>git checkout samples/TsShop</code> does not undo a <code>touch</code>; re-index to make it fresh again.</p>
+    </div>
+    <div class="step">
+      <h3>Install the npm package from its tarball, as a user would</h3>
+      <div class="cmd"><pre>cd indexers/typescript
+npm pack
+npm install --global ./testatlas-ts-0.1.0.tgz
+testatlas-ts --version
+cd ../..</pre><button type="button">Copy</button></div>
+      <p class="note">Expect <code>testatlas-ts 0.1.0</code>. This installs globally on your machine; remove it afterwards with <code>npm uninstall --global testatlas-ts</code>.</p>
+    </div>
+    <div class="step">
+      <h3>Check the NuGet packages before a release</h3>
+      <div class="cmd"><pre>dotnet pack src/CodeMap.Cli -c Release -o ./nupkg
+dotnet pack src/CodeMap.Mcp -c Release -o ./nupkg
+dotnet tool install --tool-path ./tools --add-source ./nupkg TestAtlas.Cli --version 0.1.16
+dotnet tool install --tool-path ./tools --add-source ./nupkg TestAtlas.Mcp --version 0.1.16
+./tools/testatlas index tests/fixtures/LocalizedSolution.sln --output pkg-check.db
+./tools/testatlas validate pkg-check.db --contract</pre><button type="button">Copy</button></div>
+      <p class="note">Run on the release branch or <code>main</code> after the bump. Expect both tools at 0.1.16 and <code>contract passed</code>. The tools go into <code>./tools</code>, not your global tools.</p>
+    </div>
+    <div class="step">
+      <h3>Repeat the outside-repository evaluation</h3>
+      <div class="cmd"><pre>git clone --depth 1 https://github.com/vitalets/playwright-bdd ../playwright-bdd
+node indexers/typescript/bin/testatlas-ts.js index ../playwright-bdd --output pwbdd.db
+dotnet src/CodeMap.Cli/bin/Release/net8.0/TestAtlas.Cli.dll validate pwbdd.db --contract</pre><button type="button">Copy</button></div>
+      <p class="note">At commit <code>45e2163</code>: 805 steps, 709 bound, contract passed with one warning (exit 1). A newer commit of that repository may give different counts.</p>
+    </div>
+    <div class="step">
+      <h3>Read the phase timings on your own solution</h3>
+      <div class="cmd"><pre>dotnet src/CodeMap.Cli/bin/Release/net8.0/TestAtlas.Cli.dll index path/to/YourSolution.sln --output codemap.db --verbose</pre><button type="button">Copy</button></div>
+      <p class="note">The <code>phase …</code> lines on stderr show where indexing spends its time. The generator for the 10,000-scenario reference solution was a one-off script and is not in the repository.</p>
+    </div>
+  </div>
+</section>
+
+<footer>Run on Ubuntu 24.04 with .NET SDK 8.0.134 and Node.js 22.23.5, from a fresh clone of commit f3b508b on 1 Dec 2026; the release packages were built from commit 8ee84cb (CI rows from GitHub Actions). First version: commit cac7ea8, 30 Nov 2026.</footer>
+</div>
+
+<script>
+document.querySelectorAll('.cmd button').forEach((button) => {
+  button.addEventListener('click', () => {
+    const pre = button.parentElement.querySelector('pre');
+    const done = () => { button.textContent = 'Copied'; setTimeout(() => { button.textContent = 'Copy'; }, 1500); };
+    const select = () => {
+      const range = document.createRange();
+      range.selectNodeContents(pre);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      button.textContent = 'Selected';
+      setTimeout(() => { button.textContent = 'Copy'; }, 1500);
+    };
+    try {
+      navigator.clipboard.writeText(pre.textContent).then(done, select);
+    } catch (e) {
+      select();
+    }
+  });
+});
+</script>
+
+</body>
+</html>
